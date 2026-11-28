@@ -26,8 +26,11 @@ from app.schemas.identity import ConsentType
 from app.schemas.meetings import meeting_id_for_thread
 from app.services.teams_meeting_watch import (
     GRAPH,
+    REQUIRED_ROLES,
     Graph,
     MeetingWatch,
+    join_url_for_number,
+    missing_roles,
     notice_text,
     tab_deep_link,
     upcoming_meetings,
@@ -129,6 +132,84 @@ async def test_the_catalog_is_searched_only_for_a_guid() -> None:
         assert await graph.catalog_id(APP_ID) == "catalog-1"
 
 
+async def test_a_meeting_keeps_one_clip_tab() -> None:
+    deleted: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            deleted.append(request.url.path.rsplit("/", 1)[-1])
+            return httpx.Response(204)
+        return httpx.Response(
+            200,
+            json={
+                "value": [
+                    {"id": "tab-1", "teamsApp": {"id": "catalog-1"}},
+                    {"id": "other", "teamsApp": {"id": "someone-else"}},
+                    {"id": "tab-2", "teamsApp": {"id": "catalog-1"}},
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        assert await Graph(client, "token").dedupe_tabs("19:meeting_x@thread.v2", "catalog-1")
+    # The second C.L.I.P tab goes; the first, and other apps' tabs, stay.
+    assert deleted == ["tab-2"]
+
+
+async def test_the_only_clip_tab_is_never_removed() -> None:
+    deleted: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            deleted.append(str(request.url))
+            return httpx.Response(204)
+        return httpx.Response(
+            200, json={"value": [{"id": "tab-1", "teamsApp": {"id": "catalog-1"}}]}
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        graph = Graph(client, "token")
+        assert await graph.dedupe_tabs("19:meeting_x@thread.v2", "catalog-1")
+        assert not await graph.dedupe_tabs("19:meeting_x@thread.v2", "catalog-2")
+    assert deleted == []
+
+
+def test_a_short_link_is_found_by_its_number_in_the_invitation() -> None:
+    thread = _thread()
+    full = _event(thread)["onlineMeeting"]["joinUrl"]
+    events = [
+        {
+            "body": {"content": "Join: https://teams.microsoft.com/meet/111?p=x"},
+            "onlineMeeting": {"joinUrl": "x"},
+        },
+        {
+            "body": {"content": "Microsoft Teams\nMeeting ID: 268 123 456 789\nPasscode: ab"},
+            "onlineMeeting": {"joinUrl": full},
+        },
+    ]
+    assert join_url_for_number(events, "268123456789") == full
+    assert join_url_for_number(events, "999") is None
+    # A cancelled meeting, or one with only a short link, does not count.
+    events[1]["isCancelled"] = True
+    assert join_url_for_number(events, "268123456789") is None
+    assert join_url_for_number(events, "111") is None
+    assert join_url_for_number(events, "1 or 1") is None
+
+
+def test_missing_graph_permissions_are_named() -> None:
+    import base64
+
+    def token(roles: list[str]) -> str:
+        claims = (
+            base64.urlsafe_b64encode(json.dumps({"roles": roles}).encode()).decode().rstrip("=")
+        )
+        return f"h.{claims}.s"
+
+    assert missing_roles(token(list(REQUIRED_ROLES))) == []
+    assert missing_roles(token(["Calendars.Read"])) == list(REQUIRED_ROLES[1:])
+    assert missing_roles("not a token") == list(REQUIRED_ROLES)
+
+
 def test_auto_join_needs_teams_notifications() -> None:
     with pytest.raises(ValueError, match="TEAMS_NOTIFICATIONS_ENABLED"):
         Settings(teams_auto_join_enabled=True)
@@ -144,6 +225,7 @@ class _Graph:
         self.tabs: list[str] = []
         self.notices: list[tuple[str, str, str]] = []
         self.calendars: list[str] = []
+        self.deduped: list[str] = []
         self.tab_fails = False
 
     async def calendar(self, user, start, end):  # noqa: ANN001, ANN201
@@ -173,6 +255,10 @@ class _Graph:
 
     async def notify(self, thread, user, subject, text, link):  # noqa: ANN001, ANN201
         self.notices.append((thread, user, text))
+
+    async def dedupe_tabs(self, thread, catalog):  # noqa: ANN001, ANN201
+        self.deduped.append(thread)
+        return True
 
 
 @pytest.fixture

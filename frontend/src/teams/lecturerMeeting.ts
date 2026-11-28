@@ -90,3 +90,30 @@ export function shouldAdoptMeetingSession(
 ): boolean {
   return Boolean(resolvedSessionId) && resolvedSessionId !== currentSessionId
 }
+
+export interface PanelLink {
+  label: string
+  path: string
+}
+
+/**
+ * The rest of the lecturer's workspace, from the meeting side panel. In
+ * Teams these open in a large dialog over the meeting, so the lecturer
+ * stays in the call instead of being sent to a browser.
+ */
+export function panelLinks(sessionId: string, status: string | undefined): PanelLink[] {
+  const id = encodeURIComponent(sessionId)
+  const links: PanelLink[] = [{ label: 'Full class dashboard', path: lecturerLiveSessionPath(sessionId) }]
+  if (status === 'ended') {
+    links.push({ label: 'Results', path: `/lecturer/sessions/${id}/results` })
+  }
+  if (status !== 'cancelled') {
+    links.push({ label: 'Discussion minutes', path: `/lecturer/sessions/${id}/notes` })
+  }
+  links.push(
+    { label: 'Materials and questions', path: '/lecturer/materials' },
+    { label: 'Breakout rooms', path: '/lecturer/groups' },
+    { label: 'All sessions', path: '/lecturer/sessions' },
+  )
+  return links
+}

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, unquote
 
 import httpx
@@ -33,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import Principal
 from app.core.config import Settings
 from app.core.errors import (
+    ClipError,
     ConflictError,
     PermissionError_,
     ServiceUnavailableError,
@@ -122,7 +124,10 @@ def thread_in(join_url: str) -> str | None:
 
 # The short links Outlook and new Teams put in invitations
 # (teams.microsoft.com/meet/<number>?p=<passcode>) carry no meeting chat.
-_SHORT_LINK = re.compile(r"^https://teams\.(microsoft|live)\.com/meet/\d+", re.I)
+_SHORT_LINK = re.compile(r"^https://teams\.(microsoft|live)\.com/meet/(\d+)", re.I)
+# How far either side of today a short link's meeting is looked for.
+SHORT_LINK_PAST = timedelta(days=7)
+SHORT_LINK_AHEAD = timedelta(days=120)
 
 
 def is_short_link(join_url: str) -> bool:
@@ -130,9 +135,9 @@ def is_short_link(join_url: str) -> bool:
 
 
 SHORT_LINK_MESSAGE = (
-    "That is a short Teams link, which does not say which meeting it is. Open the "
-    "meeting in Teams and link it from C.L.I.P in the meeting, or copy its full link "
-    "(it starts https://teams.microsoft.com/l/meetup-join/)."
+    "That is a short Teams link, and C.L.I.P could not find its meeting in your "
+    "Teams calendar. Open the meeting in Teams and link it from C.L.I.P in the "
+    "meeting, or copy its full link (it starts https://teams.microsoft.com/l/meetup-join/)."
 )
 NOT_IN_MEETING_MESSAGE = (
     "C.L.I.P is not in this meeting yet. Open the meeting in Teams, add C.L.I.P "
@@ -140,8 +145,59 @@ NOT_IN_MEETING_MESSAGE = (
 )
 
 
+async def full_link_for_short(
+    db: AsyncSession,
+    principal: Principal | None,
+    join_url: str,
+    settings: Settings,
+    calendar=None,
+) -> str | None:
+    """The full join link behind a short one, found in the caller's own Teams
+    calendar, or None.
+
+    A short link (teams.microsoft.com/meet/<number>) names the meeting by its
+    number only. The meeting is in its organiser's calendar, and the event
+    there carries the full link. Only the caller's calendar is read, through
+    Graph's Calendars.Read, so a lecturer can only resolve their own meetings;
+    require_organiser still checks that afterwards.
+    """
+    found = _SHORT_LINK.match(join_url.strip())
+    if found is None or principal is None or not settings.teams_configured:
+        return None
+    teams_user = await TeamsUserMappingRepository(db).teams_user_for(
+        tenant_id=settings.tenant_id, user_id=principal.user_id
+    )
+    if teams_user is None:
+        return None
+    # Imported here: the watch module imports this one.
+    from app.services import teams_meeting_watch as watch
+    from app.services.transcript_minutes import graph_token
+
+    now = datetime.now(UTC)
+    start, end = now - SHORT_LINK_PAST, now + SHORT_LINK_AHEAD
+    try:
+        if calendar is not None:
+            events = await calendar(teams_user, start, end)
+        else:
+            async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+                graph = watch.Graph(client, await graph_token(client, settings))
+                events = await graph.calendar(
+                    teams_user, start, end, fields=watch.SHORT_LINK_FIELDS
+                )
+    except (httpx.HTTPError, ClipError, ValueError) as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        log.info("short link not looked up in the calendar (%s)", status or type(exc).__name__)
+        return None
+    return watch.join_url_for_number(events, found.group(2))
+
+
 async def meeting_for_join_link(
-    db: AsyncSession, join_url: str, settings: Settings, fetch=None
+    db: AsyncSession,
+    join_url: str,
+    settings: Settings,
+    fetch=None,
+    principal: Principal | None = None,
+    calendar=None,
 ) -> str:
     """The meeting id for the meeting this join link opens.
 
@@ -150,9 +206,12 @@ async def meeting_for_join_link(
     to a meeting without C.L.I.P is refused with what to do about it.
     """
     thread = thread_in(join_url)
-    if thread is None:
-        if is_short_link(join_url):
+    if thread is None and is_short_link(join_url):
+        full = await full_link_for_short(db, principal, join_url, settings, calendar)
+        thread = thread_in(full) if full else None
+        if thread is None:
             raise ValidationError(SHORT_LINK_MESSAGE)
+    if thread is None:
         raise ValidationError(
             "That is not a Teams meeting link. Copy it from the meeting's "
             "invitation: Join the meeting now."

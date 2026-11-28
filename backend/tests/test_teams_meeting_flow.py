@@ -10,6 +10,7 @@ import asyncio
 import base64
 import random
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -633,6 +634,52 @@ async def test_a_short_link_says_how_to_link_instead(world) -> None:
             await meeting_for_join_link(
                 db, "https://teams.microsoft.com/meet/123456789?p=abc", world["settings"]
             )
+
+
+async def test_a_short_link_is_found_in_the_lecturers_calendar(world) -> None:
+    thread = f"19:meeting_{uuid4().hex}@thread.v2"
+    settings = world["settings"].model_copy(update={"client_id": "bot", "client_secret": "s"})
+    read: list[str] = []
+
+    async def calendar(user, start, end):  # noqa: ANN001, ANN202
+        read.append(user)
+        return [
+            {
+                "body": {"content": "Join: https://teams.microsoft.com/meet/26812345?p=abc"},
+                "onlineMeeting": {"joinUrl": _link(thread)},
+            }
+        ]
+
+    async def fetch(settings, service_url, meeting_id):  # noqa: ANN001, ANN202
+        return {}
+
+    lecturer = SimpleNamespace(user_id=world["lecturer"])
+    async with world["factory"]() as db:
+        found = await meeting_for_join_link(
+            db,
+            "https://teams.microsoft.com/meet/26812345?p=abc",
+            settings,
+            fetch=fetch,
+            principal=lecturer,
+            calendar=calendar,
+        )
+        # Only the caller's own calendar is read.
+        assert read == [world["organiser"]]
+        assert found == meeting_id_for_thread(thread)
+        # Not in the calendar: the message says what to do instead.
+        with pytest.raises(ValidationError, match="short Teams link"):
+            await meeting_for_join_link(
+                db,
+                "https://teams.microsoft.com/meet/999?p=abc",
+                settings,
+                fetch=fetch,
+                principal=lecturer,
+                calendar=calendar,
+            )
+        await db.execute(
+            delete(TeamsMeetingReference).where(TeamsMeetingReference.meeting_id == found)
+        )
+        await db.commit()
 
 
 async def test_a_meeting_clip_is_in_is_linked_though_the_bot_never_heard_from_it(world) -> None:

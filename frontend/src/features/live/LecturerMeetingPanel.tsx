@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BellRing, ExternalLink, Pause, Play, Square, X } from 'lucide-react'
 
@@ -7,7 +7,8 @@ import { buttonStyles } from '../../components/ui/button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Tag } from '../../components/ui/primitives'
 import { useDocumentTitle } from '../../components/ui/useDocumentTitle'
-import { lecturerLiveSessionPath } from '../../teams/lecturerMeeting'
+import { panelLinks } from '../../teams/lecturerMeeting'
+import { openInTeamsDialog } from '../../teams/teamsClient'
 import { statusLabel, statusTone } from '../sessions/format'
 import { getSession, listAllResponses, type SessionSummary } from '../sessions/sessionsApi'
 import { averageStudentAccuracy, type PerformanceAverage } from './lecturerPerformance'
@@ -222,7 +223,6 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
   const busy = working !== null
   const live = status === 'active'
   const present = status === 'ended' || status === 'cancelled' ? 0 : (sessionState?.participant_count ?? null)
-  const dashboard = lecturerLiveSessionPath(sessionId)
 
   return (
     <main className="min-h-screen bg-background px-3 py-4">
@@ -416,6 +416,7 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
                   href={`/lecturer/sessions/${encodeURIComponent(sessionId)}/results`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(event) => openInTeams(event, 'Results')}
                   className={buttonStyles({ className: 'mt-3 w-full' })}
                 >
                   See the results
@@ -463,15 +464,28 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
         {(live || status === 'prepared') && <TeamsUpdatesSection sessionId={sessionId} />}
         {live && <ShareToStageButton sessionId={sessionId} />}
 
-        <a
-          href={dashboard}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonStyles({ intent: 'secondary', className: 'w-full' })}
-        >
-          Open the full dashboard
-          <ExternalLink size={14} aria-hidden />
-        </a>
+        <nav aria-labelledby="panel-workspace" className="rounded-lg border border-border bg-card p-3">
+          <h2 id="panel-workspace" className="font-bold">
+            Your workspace
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">Opens over the meeting, so you stay in the call.</p>
+          <ul className="mt-2 grid gap-1.5">
+            {panelLinks(sessionId, status).map((link) => (
+              <li key={link.path}>
+                <a
+                  href={link.path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => openInTeams(event, link.label)}
+                  className={buttonStyles({ intent: 'secondary', className: 'w-full justify-between' })}
+                >
+                  {link.label}
+                  <ExternalLink size={14} aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
 
       <ConfirmDialog
@@ -493,6 +507,13 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
       </ConfirmDialog>
     </main>
   )
+}
+
+/** In Teams, open a workspace link in a dialog over the meeting instead of a
+ * browser; elsewhere, let the link open its new tab. */
+function openInTeams(event: MouseEvent<HTMLAnchorElement>, title: string) {
+  const url = new URL(event.currentTarget.getAttribute('href') ?? '/', window.location.origin).toString()
+  if (openInTeamsDialog(url, title)) event.preventDefault()
 }
 
 function AlertRow({

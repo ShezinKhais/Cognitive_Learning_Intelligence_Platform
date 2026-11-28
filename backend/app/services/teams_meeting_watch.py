@@ -19,6 +19,9 @@ part for them:
 - It tells the lecturer in their Teams activity feed (TeamsActivity.Send)
   which class the meeting will run. The notice opens the C.L.I.P tab in that
   meeting.
+- A class meeting that ends up with two C.L.I.P tabs, because someone added
+  it again from Apps, has the extra one removed on the next sweep, so the
+  call shows one C.L.I.P icon. The last one is never removed.
 
 Everything after that is what already happens once C.L.I.P is in a meeting
 (teams_meeting_flow): the meeting starting starts the class its title names,
@@ -40,6 +43,7 @@ the refusal and does nothing else.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import json
 import logging
@@ -83,6 +87,19 @@ TAB_ENTITY = "clip.meeting"
 TAB_NAME = "C.L.I.P"
 ACTIVITY_TYPE = "meetingReady"
 MAX_EVENTS = 100
+CALENDAR_FIELDS = "subject,isOnlineMeeting,onlineMeeting,isOrganizer,isCancelled"
+# A short join link (teams.microsoft.com/meet/<number>) names the meeting by
+# number only. The invitation in the event's body carries the same number, and
+# the event's onlineMeeting carries the full link with the meeting's chat.
+SHORT_LINK_FIELDS = "body,onlineMeeting,isOnlineMeeting,isCancelled"
+# The application permissions the sweep needs. Missing ones are named in the
+# log once, so an administrator can see why nothing happens.
+REQUIRED_ROLES = (
+    "Calendars.Read",
+    "TeamsAppInstallation.ReadWriteSelfForChat.All",
+    "TeamsTab.ReadWriteSelfForChat.All",
+    "TeamsActivity.Send",
+)
 # Pages of calendar read per lecturer per sweep; 2,000 events at 100 a page.
 MAX_PAGES = 20
 
@@ -113,6 +130,43 @@ def upcoming_meetings(events: object) -> list[Meeting]:
     return list(found.values())
 
 
+def join_url_for_number(events: object, number: str) -> str | None:
+    """The full join link of the calendar event whose invitation carries this
+    short-link meeting number, or None. Only a full link names the meeting's
+    chat, so an event that has only the short one does not count."""
+    if not number.isdigit():
+        return None
+    for event in events if isinstance(events, list) else []:
+        if not isinstance(event, dict) or event.get("isCancelled"):
+            continue
+        body = event.get("body")
+        text = body.get("content") if isinstance(body, dict) else None
+        if not isinstance(text, str):
+            continue
+        # The invitation shows the number in groups ("Meeting ID: 123 456 789").
+        compact = "".join(text.split())
+        if f"/meet/{number}" not in compact and f":{number}" not in compact:
+            continue
+        online = event.get("onlineMeeting")
+        join_url = online.get("joinUrl") if isinstance(online, dict) else None
+        if isinstance(join_url, str) and thread_in(join_url):
+            return join_url
+    return None
+
+
+def missing_roles(token: str) -> list[str]:
+    """The application permissions this token lacks for the sweep. Reads
+    the token's own claims; it is not verified, and is not used to decide
+    anything but what to log."""
+    try:
+        claims = token.split(".")[1]
+        roles = json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))
+        granted = set(roles.get("roles") or [])
+    except (IndexError, ValueError, AttributeError, TypeError):
+        return list(REQUIRED_ROLES)
+    return [role for role in REQUIRED_ROLES if role not in granted]
+
+
 def tab_deep_link(app_id: str, thread: str) -> str:
     """A Teams link that opens the C.L.I.P tab in this meeting's chat."""
     context = json.dumps({"chatId": thread, "contextType": "chat"}, separators=(",", ":"))
@@ -133,14 +187,20 @@ class Graph:
         self.client = client
         self.headers = {"Authorization": f"Bearer {token}"}
 
-    async def calendar(self, user: str, start: datetime, end: datetime) -> list:
+    async def calendar(
+        self, user: str, start: datetime, end: datetime, fields: str = CALENDAR_FIELDS
+    ) -> list:
+        prefer = 'outlook.timezone="UTC"'
+        if "body" in fields:
+            # Plain text: the meeting number is then not split by markup.
+            prefer += ', outlook.body-content-type="text"'
         response = await self.client.get(
             f"{GRAPH}/users/{quote(user, safe='')}/calendarView",
-            headers={**self.headers, "Prefer": 'outlook.timezone="UTC"'},
+            headers={**self.headers, "Prefer": prefer},
             params={
                 "startDateTime": start.isoformat(),
                 "endDateTime": end.isoformat(),
-                "$select": "subject,isOnlineMeeting,onlineMeeting,isOrganizer,isCancelled",
+                "$select": fields,
                 "$top": str(MAX_EVENTS),
             },
         )
@@ -201,12 +261,8 @@ class Graph:
 
     async def pin_tab(self, thread: str, catalog: str, base: str) -> None:
         tabs = f"{GRAPH}/chats/{quote(thread, safe='')}/tabs"
-        response = await self.client.get(tabs, headers=self.headers, params={"$expand": "teamsApp"})
-        response.raise_for_status()
-        for tab in response.json().get("value", []):
-            app = tab.get("teamsApp") if isinstance(tab, dict) else None
-            if isinstance(app, dict) and app.get("id") == catalog:
-                return
+        if await self.dedupe_tabs(thread, catalog):
+            return
         content = panel_url(base, UUID(int=0), "/teams/meeting").split("?", 1)[0]
         response = await self.client.post(
             tabs,
@@ -222,6 +278,37 @@ class Graph:
             },
         )
         response.raise_for_status()
+
+    async def clip_tabs(self, thread: str, catalog: str) -> list[str]:
+        """The ids of the C.L.I.P tabs in a meeting's chat, in Graph's order."""
+        response = await self.client.get(
+            f"{GRAPH}/chats/{quote(thread, safe='')}/tabs",
+            headers=self.headers,
+            params={"$expand": "teamsApp"},
+        )
+        response.raise_for_status()
+        found: list[str] = []
+        for tab in response.json().get("value", []):
+            app = tab.get("teamsApp") if isinstance(tab, dict) else None
+            if isinstance(app, dict) and app.get("id") == catalog and tab.get("id"):
+                found.append(str(tab["id"]))
+        return found
+
+    async def dedupe_tabs(self, thread: str, catalog: str) -> bool:
+        """Leave one C.L.I.P tab in a meeting. Adding C.L.I.P again from Apps,
+        before and during a meeting or after the sweep pinned it, gives the
+        meeting a second tab and a second C.L.I.P icon in the call. True when
+        the meeting has one; never removes the last one."""
+        found = await self.clip_tabs(thread, catalog)
+        for extra in found[1:]:
+            response = await self.client.delete(
+                f"{GRAPH}/chats/{quote(thread, safe='')}/tabs/{quote(extra, safe='')}",
+                headers=self.headers,
+            )
+            if response.status_code != 404:
+                response.raise_for_status()
+            log.info("a second C.L.I.P tab was removed from a meeting")
+        return bool(found)
 
     async def notify(self, thread: str, user: str, subject: str, text: str, link: str) -> None:
         response = await self.client.post(
@@ -245,6 +332,7 @@ class MeetingWatch:
     def __init__(self) -> None:
         self.catalog: str | None = None
         self.task: asyncio.Task | None = None
+        self.roles_reported = False
 
     def start(self, settings: Settings) -> None:
         if settings.teams_auto_join_enabled and self.task is None:
@@ -262,7 +350,17 @@ class MeetingWatch:
             settings = get_settings()
             try:
                 async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
-                    graph = Graph(client, await graph_token(client, settings))
+                    token = await graph_token(client, settings)
+                    missing = missing_roles(token)
+                    if missing and not self.roles_reported:
+                        self.roles_reported = True
+                        log.warning(
+                            "Teams auto-join cannot run: the app registration lacks the "
+                            "Graph application permissions %s. A tenant administrator "
+                            "grants them with admin consent (docs/teams-tenant-setup.md).",
+                            ", ".join(missing),
+                        )
+                    graph = Graph(client, token)
                     await self.sweep(settings, graph)
             except asyncio.CancelledError:
                 raise
@@ -336,6 +434,7 @@ class MeetingWatch:
         row = await db.get(TeamsAutoJoin, meeting.thread)
         if row is not None and row.tab_pinned:
             # Done before; if C.L.I.P was removed since, it stays removed.
+            await self._dedupe(graph, meeting.thread)
             return False
         if row is None:
             known = await db.scalar(
@@ -345,6 +444,7 @@ class MeetingWatch:
             )
             if known is not None:
                 # Added by hand: the lecturer set this meeting up themselves.
+                await self._dedupe(graph, meeting.thread)
                 return False
             try:
                 fresh = await graph.install(meeting.thread, self.catalog)
@@ -389,6 +489,13 @@ class MeetingWatch:
                 log.warning("the lecturer was not told about a meeting: %s", type(exc).__name__)
         log.info("C.L.I.P is in a class meeting a lecturer organises")
         return owed
+
+    async def _dedupe(self, graph: Graph, thread: str) -> None:
+        assert self.catalog is not None
+        try:
+            await graph.dedupe_tabs(thread, self.catalog)
+        except (httpx.HTTPError, ValueError) as exc:
+            log.info("duplicate C.L.I.P tabs not checked: %s", type(exc).__name__)
 
 
 watch = MeetingWatch()
