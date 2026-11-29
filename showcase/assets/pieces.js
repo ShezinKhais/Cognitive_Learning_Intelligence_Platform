@@ -12,14 +12,12 @@
   }
 
   /* ---------- ticker ---------- */
-  const fill = (track, words) => {
+  const track = document.querySelector('.ticker-track')
+  if (track) {
+    const words = ['Questions from your slides', 'Live checkpoints in Teams', 'Alerts that say what to revisit', 'A tutor that knows the lecture',
+      'Local AI models', 'Indicators worked out on the device', 'Consent and an audit log', 'Private progress for every student']
     track.innerHTML = [...words, ...words].map((w, i) => `<span${i >= words.length ? ' aria-hidden="true"' : ''}>${w}</span>`).join('')
   }
-  const tracks = document.querySelectorAll('.ticker-track')
-  if (tracks[0]) fill(tracks[0], ['Questions from your slides', 'Live checkpoints in Teams', 'Alerts that say what to revisit',
-    'A tutor that knows the lecture', 'Private progress for every student'])
-  if (tracks[1]) fill(tracks[1], ['For lecturers', 'For students', 'For administrators', 'Inside Microsoft Teams',
-    'Local AI', 'Consent first', 'Nothing recorded'])
 
   /* ---------- the class grid ---------- */
   const tilesBox = document.querySelector('#tiles')
