@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C.L.I.P: know who is following, live in Teams</title>
 <meta name="description" content="C.L.I.P checks understanding during live online classes in Microsoft Teams and shows lecturers, while they are still teaching, who is following and what to revisit.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="C.L.I.P">
+<meta property="og:image" content="assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="C.L.I.P: know who is following, live in Teams">
+<meta property="og:description" content="C.L.I.P checks understanding during live online classes in Microsoft Teams and shows lecturers, while they are still teaching, who is following and what to revisit.">
 <meta name="theme-color" content="#5b5fc7">
 <link rel="icon" href="assets/teams-icon.png">
 <link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,6 +32,7 @@
       <a href="team.html">Team</a>
     </nav>
     <div class="header-end">
+      <button class="goto" type="button" data-goto aria-label="Go to (Ctrl K)"><svg data-i="search"></svg><span>Go to</span><kbd>Ctrl K</kbd></button>
       <div class="theme-switch" role="group" aria-label="Theme">
         <button type="button" data-theme="device" aria-label="Match device"><svg data-i="monitor"></svg></button>
         <button type="button" data-theme="light" aria-label="Light"><svg data-i="sun"></svg></button>
@@ -92,7 +101,7 @@
                   </fieldset>
                   <button type="submit" disabled>Submit answer</button>
                 </form>
-                <div class="feedback" id="checkpoint-feedback" hidden aria-live="polite"><b></b><span></span></div>
+                <div class="feedback" id="checkpoint-feedback" hidden aria-live="polite"><b></b><span></span><button class="again" id="checkpoint-again" type="button"><svg data-i="rotate-ccw"></svg>Try again</button></div>
               </div>
             </div>
             <p class="panel-foot">Only you see your answers. Your lecturer sees the class as a whole.</p>
@@ -157,7 +166,7 @@
             <li><svg data-i="file-text"></svg>Every question shows the lines it was drawn from</li>
           </ul>
         </div>
-        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Review questions</span></div><img data-shot="lecturer-review" src="assets/screens/lecturer-review-light.webp" alt="The lecturer's question review page, with drafted questions from a recursion lecture" loading="lazy" width="2880" height="1800"></figure>
+        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Review questions</span></div><img data-shot="lecturer-review" src="assets/screens/lecturer-review-light-1200.webp" srcset="assets/screens/lecturer-review-light-1200.webp 1200w, assets/screens/lecturer-review-light.webp 2880w" sizes="(max-width: 1020px) 100vw, 62vw" decoding="async" alt="The lecturer's question review page, with drafted questions from a recursion lecture" loading="lazy" width="2880" height="1800"></figure>
       </div>
       <div class="step">
         <div class="step-copy">
@@ -170,7 +179,7 @@
             <li><svg data-i="users"></svg>Breakout room activity, without leaving the call</li>
           </ul>
         </div>
-        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Live class</span></div><img data-shot="lecturer-live-lower" src="assets/screens/lecturer-live-lower-light.webp" alt="The lecturer's live view: an open question, the answer strip and topics to revisit" loading="lazy" width="2880" height="1800"></figure>
+        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Live class</span></div><img data-shot="lecturer-live-lower" src="assets/screens/lecturer-live-lower-light-1200.webp" srcset="assets/screens/lecturer-live-lower-light-1200.webp 1200w, assets/screens/lecturer-live-lower-light.webp 2880w" sizes="(max-width: 1020px) 100vw, 62vw" decoding="async" alt="The lecturer's live view: an open question, the answer strip and topics to revisit" loading="lazy" width="2880" height="1800"></figure>
       </div>
       <div class="step">
         <div class="step-copy">
@@ -183,7 +192,7 @@
             <li><svg data-i="scroll-text"></svg>Session reports and minutes for the lecturer</li>
           </ul>
         </div>
-        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Learning assistant</span></div><img data-shot="student-tutor" src="assets/screens/student-tutor-light.webp" alt="The student's learning assistant answering a question about base cases, with a citation to the lecture" loading="lazy" width="2880" height="1800"></figure>
+        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Learning assistant</span></div><img data-shot="student-tutor" src="assets/screens/student-tutor-light-1200.webp" srcset="assets/screens/student-tutor-light-1200.webp 1200w, assets/screens/student-tutor-light.webp 2880w" sizes="(max-width: 1020px) 100vw, 62vw" decoding="async" alt="The student's learning assistant answering a question about base cases, with a citation to the lecture" loading="lazy" width="2880" height="1800"></figure>
       </div>
     </div>
   </div>
