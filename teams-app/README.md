@@ -223,7 +223,8 @@ registration, with admin consent, granted by the tenant's administrator:
 |---|---|
 | `Calendars.Read` | Finding the Teams meetings a lecturer organises |
 | `TeamsAppInstallation.ReadWriteSelfForChat.All` | Adding C.L.I.P to a meeting's chat |
-| `TeamsTab.ReadWriteSelfForChat.All` | Pinning the C.L.I.P tab in the meeting |
+| `TeamsTab.ReadWriteSelfForChat.All` | Pinning the C.L.I.P tab in the meeting, and removing a second one |
+| `OnlineMeetings.Read.All` | Resolving short invitation links (with the access policy above) |
 | `TeamsActivity.Send` | The notice to the lecturer |
 | `AppCatalog.Read.All` | Only when `TEAMS_CATALOG_APP_ID` is not set |
 
@@ -235,9 +236,12 @@ id. The activity notice needs the manifest's `activities` entry, so upload
 `clip.zip` again after this version (0.3.8).
 
 The sweep reuses an existing C.L.I.P tab it can identify and serializes
-tab creation across sweeps. If the meeting already has duplicate tabs,
-the organiser can remove the extra tab in Teams. The sweep does not remove
-meeting tabs. For a fresh meeting that still lacks C.L.I.P after the next
+tab creation across sweeps. A class meeting that has C.L.I.P twice, because
+someone added it again from Apps, has the extra tabs removed on the next
+sweep, so the call shows one C.L.I.P icon; the first is kept, and a removed
+C.L.I.P is never put back. When the app registration lacks any of the
+permissions above, the backend log names the missing ones once after it
+starts. For a fresh meeting that still lacks C.L.I.P after the next
 sweep, check the course code in the title, the organiser's linked account,
 and the tenant app permissions, or add C.L.I.P from the meeting's Apps menu.
 

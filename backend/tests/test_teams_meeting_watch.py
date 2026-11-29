@@ -27,8 +27,10 @@ from app.schemas.identity import ConsentType
 from app.schemas.meetings import meeting_id_for_thread
 from app.services.teams_meeting_watch import (
     GRAPH,
+    REQUIRED_ROLES,
     Graph,
     MeetingWatch,
+    missing_roles,
     notice_text,
     tab_deep_link,
     upcoming_meetings,
@@ -130,6 +132,68 @@ async def test_the_catalog_is_searched_only_for_a_guid() -> None:
         assert await graph.catalog_id(APP_ID) == "catalog-1"
 
 
+BASE = "https://clip.example"
+
+
+def _clip_tab(tab_id: str | None) -> dict:
+    tab: dict = {"teamsApp": {"id": "catalog-1"}}
+    if tab_id is not None:
+        tab["id"] = tab_id
+    return tab
+
+
+async def test_a_meeting_keeps_one_clip_tab() -> None:
+    deleted: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            deleted.append(request.url.path.rsplit("/", 1)[-1])
+            return httpx.Response(204)
+        return httpx.Response(
+            200,
+            json={
+                "value": [
+                    _clip_tab("tab-1"),
+                    {"id": "other", "teamsApp": {"id": "someone-else"}},
+                    _clip_tab("tab-2"),
+                    _clip_tab(None),
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        assert await Graph(client, "token").dedupe_tabs(_thread(), "catalog-1", BASE)
+    # The second C.L.I.P tab goes; the first, other apps' tabs, and a tab
+    # Graph gave no id for stay.
+    assert deleted == ["tab-2"]
+
+
+async def test_the_only_clip_tab_is_never_removed_and_none_is_added_twice() -> None:
+    seen: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        return httpx.Response(200, json={"value": [_clip_tab("tab-1")]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        graph = Graph(client, "token")
+        assert await graph.dedupe_tabs(_thread(), "catalog-1", BASE)
+        await graph.pin_tab(_thread(), "catalog-1", BASE)
+    assert seen == ["GET", "GET"]
+
+
+def test_missing_graph_permissions_are_named() -> None:
+    import base64
+
+    def token(roles: list[str]) -> str:
+        claims = base64.urlsafe_b64encode(json.dumps({"roles": roles}).encode()).decode()
+        return f"h.{claims.rstrip('=')}.s"
+
+    assert missing_roles(token(list(REQUIRED_ROLES))) == []
+    assert missing_roles(token(["Calendars.Read"])) == list(REQUIRED_ROLES[1:])
+    assert missing_roles("not a token") == list(REQUIRED_ROLES)
+
+
 def test_auto_join_needs_teams_notifications() -> None:
     with pytest.raises(ValueError, match="TEAMS_NOTIFICATIONS_ENABLED"):
         Settings(teams_auto_join_enabled=True)
@@ -145,6 +209,7 @@ class _Graph:
         self.tabs: list[str] = []
         self.notices: list[tuple[str, str, str]] = []
         self.calendars: list[str] = []
+        self.deduped: list[str] = []
         self.tab_fails = False
 
     async def calendar(self, user, start, end):  # noqa: ANN001, ANN201
@@ -174,6 +239,10 @@ class _Graph:
 
     async def notify(self, thread, user, subject, text, link):  # noqa: ANN001, ANN201
         self.notices.append((thread, user, text))
+
+    async def dedupe_tabs(self, thread, catalog, base):  # noqa: ANN001, ANN201
+        self.deduped.append(thread)
+        return True
 
 
 @pytest.fixture
@@ -256,6 +325,8 @@ async def test_a_meeting_clip_is_already_in_is_left_alone(lecturer) -> None:
     graph = _Graph({lecturer["aad"]: [_class(lecturer, thread)]})
     assert await MeetingWatch().sweep(lecturer["settings"], graph, None, lecturer["factory"]) == 0
     assert graph.installed == [] and graph.notices == []
+    # Only a second C.L.I.P tab is looked for.
+    assert graph.deduped == [thread]
 
 
 async def test_a_chat_teams_has_not_made_yet_is_tried_again(lecturer) -> None:
@@ -319,6 +390,7 @@ async def test_clip_removed_from_a_meeting_by_hand_stays_removed(lecturer) -> No
     assert await MeetingWatch().sweep(lecturer["settings"], graph, None, lecturer["factory"]) == 0
     assert graph.installed == [] and graph.tabs == []
     assert len(graph.notices) == 1
+    assert graph.deduped == [thread]
 
 
 @pytest.mark.parametrize("existing_page", [None, 1, 2])
