@@ -119,3 +119,25 @@
     loops.forEach((v) => io.observe(v))
   } else loops.forEach((v) => { v.controls = true })
 })()
+
+// Team: hover, keyboard focus or a tap opens what each person built.
+;(() => {
+  const members = document.querySelectorAll('[data-member]')
+  const set = (m, on) => { m.classList.toggle('open', on); m.querySelector('.who')?.setAttribute('aria-expanded', String(on)) }
+  const hover = matchMedia('(hover: hover)').matches
+  members.forEach((m) => {
+    const who = m.querySelector('.who')
+    if (hover) {
+      m.addEventListener('mouseenter', () => set(m, true))
+      m.addEventListener('mouseleave', () => set(m, m.contains(document.activeElement)))
+    }
+    m.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) set(m, true) })
+    m.addEventListener('focusout', (e) => { if (!m.contains(e.relatedTarget)) set(m, m.matches(':hover') && hover) })
+    who?.addEventListener('click', () => {
+      const on = !m.classList.contains('open')
+      members.forEach((o) => { if (o !== m) set(o, false) })
+      set(m, on)
+    })
+    m.addEventListener('keydown', (e) => { if (e.key === 'Escape') { set(m, false); who?.focus() } })
+  })
+})()
