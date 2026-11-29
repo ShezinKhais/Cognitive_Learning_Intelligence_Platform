@@ -221,7 +221,7 @@
   /* ---------- Go to (Ctrl K), as in the app ---------- */
   const places = [
     ['Overview', 'index.html'], ['Try a checkpoint', 'index.html#main'], ['Before, during and after', 'index.html#how'],
-    ['Demo film', 'index.html#film'], ['Product tour: lecturers', 'product.html#lecturers'],
+    ['The real app, in motion', 'index.html#reel'], ['Demo film', 'index.html#film'], ['Product tour: lecturers', 'product.html#lecturers'],
     ['Product tour: students', 'product.html#students'], ['Product tour: administrators', 'product.html#administrators'],
     ['Privacy', 'privacy.html'], ['Team', 'team.html'], ['Request a demo', 'team.html#contact'],
   ]

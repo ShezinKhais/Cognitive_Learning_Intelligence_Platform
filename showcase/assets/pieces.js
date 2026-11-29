@@ -72,3 +72,50 @@
     })
   }
 })()
+
+// Recorded flows: a player that steps through each flow, and loops that play only on screen.
+;(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const video = document.querySelector('#reel-video')
+  if (video) {
+    const tabs = [...document.querySelectorAll('.reel-tabs [data-clip]')]
+    const title = document.querySelector('#reel-title')
+    let at = 0
+    let visible = false
+    const pick = (i, play = true) => {
+      at = (i + tabs.length) % tabs.length
+      tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === at)); t.style.setProperty('--p', 0) })
+      const key = tabs[at].dataset.clip
+      video.poster = `assets/clips/${key}.webp`
+      video.src = `assets/clips/${key}.webm`
+      title.textContent = tabs[at].querySelector('.what').textContent
+      if (play && visible && !still) video.play().catch(() => {})
+    }
+    tabs.forEach((t, i) => t.addEventListener('click', () => { pick(i); if (still) video.controls = true }))
+    tabs.forEach((t) => t.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); pick(at + 1); tabs[at].focus() }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); pick(at - 1); tabs[at].focus() }
+    }))
+    video.addEventListener('timeupdate', () => {
+      if (video.duration) tabs[at].style.setProperty('--p', String(video.currentTime / video.duration))
+    })
+    video.addEventListener('ended', () => setTimeout(() => pick(at + 1), 600))
+    if (still) video.controls = true
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        visible = entries[0].isIntersecting
+        if (still) return
+        if (visible) video.play().catch(() => {})
+        else video.pause()
+      }, { threshold: 0.35 }).observe(video)
+    }
+  }
+
+  const loops = document.querySelectorAll('video[data-loop]')
+  if (loops.length && 'IntersectionObserver' in window && !still) {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.preload = 'auto'; e.target.play().catch(() => {}) } else e.target.pause()
+    }), { threshold: 0.35 })
+    loops.forEach((v) => io.observe(v))
+  } else loops.forEach((v) => { v.controls = true })
+})()
