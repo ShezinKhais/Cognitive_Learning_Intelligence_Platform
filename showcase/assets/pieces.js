@@ -1,0 +1,74 @@
+// Interactive pieces adapted from the team's first draft.
+;(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const camOff = window.CLIP_ICONS?.['video-off'] || ''
+  const whenSeen = (el, fn, margin = '0px 0px -15% 0px') => {
+    if (!el) return
+    if (still || !('IntersectionObserver' in window)) return fn()
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); fn() }
+    }, { rootMargin: margin, threshold: 0.2 })
+    io.observe(el)
+  }
+
+  /* ---------- ticker ---------- */
+  const track = document.querySelector('.ticker-track')
+  if (track) {
+    const words = ['Questions from your slides', 'Live checkpoints in Teams', 'Alerts that say what to revisit', 'A tutor that knows the lecture',
+      'Local AI models', 'Indicators worked out on the device', 'Consent and an audit log', 'Private progress for every student']
+    track.innerHTML = [...words, ...words].map((w, i) => `<span${i >= words.length ? ' aria-hidden="true"' : ''}>${w}</span>`).join('')
+  }
+
+  /* ---------- the class grid ---------- */
+  const tilesBox = document.querySelector('#tiles')
+  if (tilesBox) {
+    // 40 students: 21 mastered, 12 partly there, 7 struggling, in a fixed shuffle.
+    const states = Array(21).fill('m').concat(Array(12).fill('p'), Array(7).fill('s'))
+    let seed = 11
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = states.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [states[i], states[j]] = [states[j], states[i]] }
+    tilesBox.innerHTML = states.map(() => `<div class="ctile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${camOff}</svg></div>`).join('')
+    const tiles = [...tilesBox.children]
+    const lect = document.querySelector('#view-lecturer')
+    const clip = document.querySelector('#view-clip')
+    const note = document.querySelector('#class-note')
+    const legend = document.querySelector('#class-legend')
+    let timers = []
+    let clipView = false
+    const setView = (on) => {
+      clipView = on
+      timers.forEach(clearTimeout); timers = []
+      lect.setAttribute('aria-pressed', String(!on))
+      clip.setAttribute('aria-pressed', String(on))
+      note.textContent = on ? 'Checkpoint 3, by student' : 'Most cameras off'
+      legend.classList.toggle('dim', !on)
+      tiles.forEach((t, i) => {
+        const order = (i * 13) % tiles.length
+        timers.push(setTimeout(() => { t.className = 'ctile' + (on ? ` ${states[i]}` : '') }, still ? 0 : order * 28))
+      })
+    }
+    lect.addEventListener('click', () => setView(false))
+    clip.addEventListener('click', () => setView(true))
+    whenSeen(document.querySelector('.class-box'), () => setTimeout(() => { if (!clipView) setView(true) }, still ? 0 : 1100))
+  }
+
+  /* ---------- a 60-minute lecture ---------- */
+  const timeline = document.querySelector('.timeline')
+  whenSeen(timeline, () => {
+    timeline.classList.add('in')
+    timeline.querySelectorAll('.pin').forEach((p) => setTimeout(() => p.classList.add('hit'), still ? 0 : Number(p.dataset.at) * 4500))
+  })
+
+  /* ---------- team cards tilt toward the pointer ---------- */
+  if (!still && matchMedia('(hover: hover)').matches) {
+    document.querySelectorAll('.member').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect()
+        const x = (e.clientX - r.left) / r.width - 0.5
+        const y = (e.clientY - r.top) / r.height - 0.5
+        card.style.transform = `rotateY(${x * 8}deg) rotateX(${-y * 8}deg) translateY(-4px)`
+      })
+      card.addEventListener('pointerleave', () => { card.style.transform = '' })
+    })
+  }
+})()

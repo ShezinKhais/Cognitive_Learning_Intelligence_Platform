@@ -17,7 +17,9 @@
 <link rel="icon" href="assets/teams-icon.png">
 <link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
-<script>try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/motion.css">
+<link rel="stylesheet" href="assets/pieces.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -56,6 +58,7 @@
         <a class="btn btn-secondary" href="#film"><svg data-i="play"></svg>Watch the demo</a>
       </div>
       <p class="hero-note"><img src="assets/teams-icon.png" alt="">Runs inside Microsoft Teams meetings. Try the checkpoint in the C.L.I.P panel.</p>
+      <a class="scroll-cue" href="#lesson"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>See how a lesson looks</a>
     </div>
 
     <div>
@@ -128,7 +131,31 @@
   </div>
 </section>
 
-<section class="band">
+<div class="ticker" aria-label="What C.L.I.P does"><div class="ticker-track"></div></div>
+
+<section>
+  <div class="wrap problem">
+    <div class="section-head" style="margin-bottom:0">
+      <h2>Cameras off. Microphones muted. Who’s following?</h2>
+      <p class="lead">In an online lecture, confusion is silent. Students fall behind unseen, and it shows up weeks later in an assessment. C.L.I.P makes it visible while there’s still time to teach.</p>
+      <div class="view-toggle" role="group" aria-label="Switch view">
+        <button type="button" id="view-lecturer" aria-pressed="true">What the lecturer sees</button>
+        <button type="button" id="view-clip" aria-pressed="false">What C.L.I.P sees</button>
+      </div>
+    </div>
+    <div class="class-box rv rv-zoom">
+      <div class="class-head"><span><b>Live class</b>, 40 students</span><span id="class-note" aria-live="polite">Most cameras off</span></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="class-legend dim" id="class-legend">
+        <span><i style="background:#1e7a4c"></i>Mastered<b>21</b></span>
+        <span><i style="background:#a15c00"></i>Partly there<b>12</b></span>
+        <span><i style="background:#b3261e"></i>Struggling<b>7</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="lesson">
   <div class="wrap explainer">
     <figure class="big-strip" aria-label="A lesson's checkpoints as ticks">
       <span class="tick"><i class="w" style="--h:6%"></i><i class="p" style="--h:10%"></i><i class="r" style="--h:84%"></i></span>
@@ -141,9 +168,10 @@
     <div class="facts">
       <h2>A lesson, one tick at a time.</h2>
       <p class="lead">Every checkpoint becomes a tick on the lecturer’s screen, filled by how the class answered. It’s the same shape as our logo, and it’s where a dip shows up before the end-of-term exam does.</p>
-      <div class="fact" style="--c:var(--success)"><div><h3>Mastered</h3><p>The class has it. Keep your pace.</p></div></div>
-      <div class="fact" style="--c:var(--warning)"><div><h3>Partly there</h3><p>A key point is missing. A short example usually closes the gap.</p></div></div>
-      <div class="fact" style="--c:var(--critical)"><div><h3>Struggling</h3><p>It hasn’t landed. C.L.I.P tells you which slide to go back to, while it’s still on screen.</p></div></div>
+      <p class="strip-hint">Point at a kind of answer to see it across the lesson.</p>
+      <div class="fact" data-kind="r" style="--c:var(--success)"><div><h3>Mastered</h3><p>The class has it. Keep your pace.</p></div></div>
+      <div class="fact" data-kind="p" style="--c:var(--warning)"><div><h3>Partly there</h3><p>A key point is missing. A short example usually closes the gap.</p></div></div>
+      <div class="fact" data-kind="w" style="--c:var(--critical)"><div><h3>Struggling</h3><p>It hasn’t landed. C.L.I.P tells you which slide to go back to, while it’s still on screen.</p></div></div>
     </div>
   </div>
 </section>
@@ -153,6 +181,15 @@
     <div class="section-head">
       <h2>Before, during and after every class.</h2>
       <p class="lead">These are screens from the working platform, taken from a real class run on it.</p>
+    </div>
+    <div class="timeline rv">
+      <div class="tl-head"><span><b>A 60-minute lecture</b> with C.L.I.P running alongside</span><span>Illustrative</span></div>
+      <div class="rail"><div class="rail-fill"></div>
+        <span class="pin" data-at="0.27" style="left:27%"><span class="pop">Checkpoint 1: 38 answered</span></span>
+        <span class="pin alert" data-at="0.55" style="left:55%"><span class="pop">Checkpoint 2: alert raised</span></span>
+        <span class="pin" data-at="0.83" style="left:83%"><span class="pop">Checkpoint 3: gap closed</span></span>
+      </div>
+      <div class="tl-ticks" aria-hidden="true"><span>0 min</span><span>15</span><span>30</span><span>45</span><span>60</span></div>
     </div>
     <div class="steps">
       <div class="step">
@@ -213,18 +250,34 @@
 </section>
 
 <section>
-  <div class="wrap privacy-grid">
-    <div class="section-head" style="margin-bottom:0">
+  <div class="wrap">
+    <div class="section-head">
       <h2>Built for trust before scale.</h2>
-      <p class="decides">The AI suggests. <mark>The lecturer decides.</mark> It isn’t grading, and it isn’t proctoring.</p>
-      <p><a class="btn btn-secondary" href="privacy.html">How we handle data</a></p>
+      <p class="lead">Camera and microphone indicators are optional and worked out on the student’s own device. Only an estimate ever leaves it.</p>
     </div>
-    <ul class="promises">
-      <li><svg data-i="eye-off"></svg><div><h3>Video never leaves the device</h3><p>Optional camera and microphone indicators are worked out in the student’s browser. Only an estimate is sent.</p></div></li>
-      <li><svg data-i="server"></svg><div><h3>AI that runs on our own server</h3><p>Lecture material and answers stay on infrastructure C.L.I.P runs, not an outside AI service.</p></div></li>
-      <li><svg data-i="shield-check"></svg><div><h3>Consent first, and changeable</h3><p>Each permission is separate, off by default, and leaving them off never counts against a student.</p></div></li>
-      <li><svg data-i="scroll-text"></svg><div><h3>Retention, deletion and an audit log</h3><p>Data is purged after 90 days, deletions need a second administrator, and every access is recorded.</p></div></li>
-    </ul>
+    <div class="flow rv">
+      <div class="node">
+        <span class="ico"><svg data-i="monitor"></svg></span>
+        <h3>Student’s device</h3>
+        <p>Camera and microphone indicators are worked out in the browser.</p>
+        <div class="blocked"><svg data-i="video-off"></svg>Video and sound never leave the device</div>
+      </div>
+      <div class="pipe" aria-hidden="true"><i class="packet"></i><i class="packet"></i><span>An estimate only</span></div>
+      <div class="node">
+        <span class="ico"><svg data-i="server"></svg></span>
+        <h3>C.L.I.P platform</h3>
+        <p>AI models run on our own server, not an outside AI service.</p>
+        <div class="blocked"><svg data-i="x"></svg>No recordings stored</div>
+      </div>
+    </div>
+    <div class="pillars">
+      <div class="pillar rv" style="--c:var(--primary)"><h3>Local AI</h3><p>Lecture material and answers stay on infrastructure C.L.I.P runs.</p></div>
+      <div class="pillar rv" style="--c:var(--info, #2b6cb0)"><h3>Consent first</h3><p>Each permission is separate, off by default, and can change any time.</p></div>
+      <div class="pillar rv" style="--c:var(--highlight)"><h3>Retention and deletion</h3><p>Purged after 90 days; deletions need a second administrator.</p></div>
+      <div class="pillar rv" style="--c:var(--success)"><h3>Full audit log</h3><p>Who accessed what, and when, without a student’s words.</p></div>
+    </div>
+    <p class="decides center rv">Not grading. Not proctoring. The AI suggests; <mark>the lecturer decides.</mark></p>
+    <p class="rv" style="text-align:center;margin-top:24px"><a class="btn btn-secondary" href="privacy.html">How we handle data</a></p>
   </div>
 </section>
 
@@ -243,7 +296,7 @@
   <div class="wrap">
     <div class="section-head"><h2>See it in a class.</h2><p class="lead">Two minutes, from uploading slides to the lecturer’s alert.</p></div>
     <div class="film">
-      <video preload="none" playsinline poster="assets/screens/lecturer-live-dark.webp"><source src="assets/clip-demo.mp4" type="video/mp4"></video>
+      <video preload="none" playsinline poster="assets/clip-demo-poster-1280.webp"><source src="assets/clip-demo.mp4" type="video/mp4"></video>
       <button class="play" type="button"><span><svg data-i="play"></svg></span>Play the demo</button>
     </div>
   </div>
@@ -290,5 +343,7 @@
 
 <script src="assets/icons.js"></script>
 <script src="assets/site.js"></script>
+<script src="assets/pieces.js"></script>
+<script src="assets/motion.js"></script>
 </body>
 </html>

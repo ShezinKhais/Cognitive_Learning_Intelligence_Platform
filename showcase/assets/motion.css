@@ -1,0 +1,85 @@
+/* Motion: one opening sequence on the hero, reveals as sections scroll in,
+   and infographics that build themselves. Only when motion is allowed and
+   JavaScript is running, so nothing is ever left hidden. */
+
+:root { --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); }
+
+/* Scroll progress: a thin bar with the highlighter tick at its tip. */
+.progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 60; pointer-events: none; }
+.progress i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--primary); }
+.progress b { position: absolute; top: 0; width: 6px; height: 3px; background: var(--highlight); left: 0; }
+
+/* Hero scroll cue */
+.scroll-cue { display: inline-flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--muted-foreground); font-weight: 600; font-size: .95rem; text-decoration: none; width: fit-content; }
+.scroll-cue:hover { color: var(--foreground); }
+.scroll-cue .mark { height: 18px; gap: 2px; }
+.scroll-cue .mark i { width: 4px; }
+
+/* Explainer: point at a kind of answer to see it across the lesson. */
+.fact { cursor: default; border-radius: 10px; padding: 8px 10px; margin: -8px -10px; transition: background-color .2s ease; }
+.fact:hover, .fact:focus-visible, .fact.on { background: var(--muted); }
+.big-strip .tick i { transition: height 1s var(--ease), opacity .25s ease, filter .25s ease; }
+.big-strip[data-focus] .tick i { opacity: .22; }
+.big-strip[data-focus='r'] .tick .r, .big-strip[data-focus='p'] .tick .p, .big-strip[data-focus='w'] .tick .w { opacity: 1; }
+.strip-hint { font-size: .9rem; color: var(--muted-foreground); }
+
+/* Steps: the number fills when its step is on screen. */
+.step-num b { transition: background-color .4s ease, color .4s ease, transform .5s var(--spring); }
+.step.in .step-num b { background: var(--primary); color: var(--primary-foreground); transform: scale(1.08); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---------- scroll reveals ---------- */
+  .js .rv { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .9s var(--ease); transition-delay: calc(var(--i, 0) * 90ms); }
+  .js .rv.rv-left { transform: translateX(-48px); }
+  .js .rv.rv-right { transform: translateX(48px); }
+  .js .rv.rv-zoom { transform: scale(.94); }
+  .js .rv.in { opacity: 1; transform: none; }
+
+  /* ---------- opening sequence ---------- */
+  .js .site-header .wordmark .mark i { transform-origin: bottom; animation: grow .7s var(--spring) both; }
+  .js .site-header .wordmark .mark i:nth-child(2) { animation-delay: .12s; }
+  .js .site-header .wordmark .mark i:nth-child(3) { animation-delay: .24s; }
+  .js .site-header .wordmark .mark i:nth-child(4) { animation-delay: .4s; }
+
+  .js .hero h1 .w { display: inline-block; opacity: 0; transform: translateY(.5em); animation: rise .8s var(--ease) forwards; animation-delay: calc(.25s + var(--i) * 70ms); }
+  .js .hero-copy > :not(h1) { opacity: 0; animation: rise .8s var(--ease) forwards; }
+  .js .hero-copy > .lead { animation-delay: .75s; }
+  .js .hero-copy > .actions { animation-delay: .9s; }
+  .js .hero-copy > .hero-note { animation-delay: 1.05s; }
+  .js .hero-copy > .scroll-cue { animation-delay: 1.2s; }
+
+  .js .meeting { opacity: 0; transform: translateY(26px) scale(.97); animation: arrive 1s var(--ease) .35s forwards; }
+  .js .meeting .tile { opacity: 0; transform: scale(.9); animation: pop .55s var(--spring) forwards; animation-delay: calc(.8s + var(--i, 0) * 70ms); }
+  .js .meeting .panel { opacity: 0; transform: translateX(28px); animation: slide .8s var(--ease) 1.15s forwards; }
+  .js .lecturer-view { opacity: 0; transform: translateY(22px); animation: arrive .8s var(--ease) 1.45s forwards; }
+  .js .lecturer-view .tick:not(.waiting) { transform-origin: bottom; transform: scaleY(0); animation: grow .8s var(--ease) forwards; animation-delay: calc(1.75s + var(--i, 0) * 140ms); }
+  .js .illustrative { opacity: 0; animation: rise .6s ease 2.2s forwards; }
+
+  /* ---------- infographics ---------- */
+  .js .big-strip .tick { transform-origin: bottom; transform: scaleY(0); transition: transform .9s var(--ease); transition-delay: calc(var(--i, 0) * 120ms); }
+  .js .big-strip.in .tick { transform: none; }
+  .js .big-strip.in .tick:last-child { animation: nudge 1.6s var(--ease) 1.2s 2; }
+
+  .js .scroll-cue .mark i { transform-origin: bottom; animation: bars 1.8s var(--ease) infinite; }
+  .js .scroll-cue .mark i:nth-child(2) { animation-delay: .15s; }
+  .js .scroll-cue .mark i:nth-child(3) { animation-delay: .3s; }
+  .js .scroll-cue .mark i:nth-child(4) { animation-delay: .45s; }
+
+  /* Screens lift a little as you point at them. */
+  .shot { transition: border-color .15s ease, transform .4s var(--ease), box-shadow .4s var(--ease); }
+  .shot:hover { transform: translateY(-4px); }
+  .role, .teams-grid > div, .member { transition: border-color .15s ease, transform .35s var(--ease); }
+  .role:hover, .member:hover { transform: translateY(-4px); }
+}
+
+@keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes arrive { to { opacity: 1; transform: none; } }
+@keyframes slide { to { opacity: 1; transform: none; } }
+@keyframes pop { to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes nudge { 0%, 100% { transform: none; } 40% { transform: translateY(-10px); } }
+@keyframes bars { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
+
+@media (max-width: 640px) {
+  .js .rv.rv-left, .js .rv.rv-right { transform: translateY(28px); }
+}

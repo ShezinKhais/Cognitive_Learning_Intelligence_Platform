@@ -17,7 +17,9 @@
 <link rel="icon" href="assets/teams-icon.png">
 <link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
-<script>try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/motion.css">
+<link rel="stylesheet" href="assets/pieces.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -50,7 +52,22 @@
   <h1>Built so students can say yes.</h1>
   <p class="lead">C.L.I.P sits in a live class. That only works if students trust it, so the limits are part of the design, not a setting.</p>
 </div></div>
-<section style="padding-top:24px"><div class="wrap privacy-grid">
+<section style="padding-top:8px;padding-bottom:0"><div class="wrap"><div class="flow rv">
+      <div class="node">
+        <span class="ico"><svg data-i="monitor"></svg></span>
+        <h3>Student’s device</h3>
+        <p>Camera and microphone indicators are worked out in the browser.</p>
+        <div class="blocked"><svg data-i="video-off"></svg>Video and sound never leave the device</div>
+      </div>
+      <div class="pipe" aria-hidden="true"><i class="packet"></i><i class="packet"></i><span>An estimate only</span></div>
+      <div class="node">
+        <span class="ico"><svg data-i="server"></svg></span>
+        <h3>C.L.I.P platform</h3>
+        <p>AI models run on our own server, not an outside AI service.</p>
+        <div class="blocked"><svg data-i="x"></svg>No recordings stored</div>
+      </div>
+    </div></div></section>
+<section style="padding-top:48px"><div class="wrap privacy-grid">
   <div class="section-head" style="margin-bottom:0">
     <p class="decides">The AI suggests. <mark>The lecturer decides.</mark></p>
     <p class="lead">C.L.I.P doesn’t grade students and doesn’t watch them. It tells a lecturer how a class is answering so they can teach better, and it leaves every decision with them.</p>
@@ -91,5 +108,7 @@
 
 <script src="assets/icons.js"></script>
 <script src="assets/site.js"></script>
+<script src="assets/pieces.js"></script>
+<script src="assets/motion.js"></script>
 </body>
 </html>

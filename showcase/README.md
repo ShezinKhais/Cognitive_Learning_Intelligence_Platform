@@ -22,9 +22,13 @@ Then open http://localhost:8090.
 
 ## Before publishing
 
-1. **Demo film.** Add `assets/clip-demo.mp4`. Until then, the overview shows a note in its place and links to the product tour.
-2. **Team photos.** Add square images named after each person in `assets/team/`, such as `shezin.webp` or `joel.jpg`. Each photo replaces that person's initial automatically.
-3. **Sharing image.** Once the site has its address, make `og:image` absolute in each page's head. Social sites ignore relative image URLs. For example, `https://clip-showcase.netlify.app/assets/og-card.png`.
+Once the site has its address, make `og:image` absolute in each page's head (for example `https://clip-showcase.netlify.app/assets/og-card.png`); social sites ignore relative image URLs.
+
+The demo film is `assets/clip-demo.mp4` (H.264, 1920x1080, 2 minutes, index at the front so it streams) with its poster from the film's title frame. Team photos are square crops in `assets/team/`. The local Python preview server can't seek in the film; Netlify can.
+
+## Motion
+
+`assets/motion.css` and `motion.js` give the overview its opening sequence, reveal sections as they scroll in, build the infographics, count up the numbers and show a reading progress bar. `assets/pieces.css` and `pieces.js` hold the interactive pieces adapted from the team's first draft: the feature ticker, the class grid toggle, the 60-minute lecture timeline, the privacy data flow and the tilting team cards. Everything is still and fully visible when the visitor's system asks for reduced motion, and nothing is hidden without JavaScript.
 
 ## Deploying to Netlify
 
