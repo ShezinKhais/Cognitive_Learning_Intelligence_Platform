@@ -120,8 +120,8 @@ def is_clip_tab(tab: object, catalog: str, content: str) -> bool:
     if not isinstance(tab, dict):
         return False
     app = tab.get("teamsApp")
-    if isinstance(app, dict) and app.get("id") == catalog:
-        return True
+    if isinstance(app, dict) and app.get("id") not in (None, catalog):
+        return False
     # Teams can omit the expanded app for a tab saved by the organiser.
     config = tab.get("configuration")
     if not isinstance(config, dict) or config.get("entityId") != TAB_ENTITY:
@@ -379,7 +379,7 @@ class MeetingWatch:
 
         assert self.catalog is not None
         row = await db.get(TeamsAutoJoin, thread)
-        if row is not None and row.tab_pinned:
+        if row is not None and row.tab_pinned and not row.notice_owed:
             # Done before; if C.L.I.P was removed since, it stays removed.
             return False
         if row is None:
@@ -415,20 +415,17 @@ class MeetingWatch:
         # Keep overlapping sweeps from both listing an empty set of tabs
         # and then each creating one for the same meeting.
         await db.refresh(row, with_for_update=True)
-        if row.tab_pinned:
-            await db.rollback()
-            return False
-        try:
-            await graph.pin_tab(thread, self.catalog, settings.teams_app_base_url)
-        except (httpx.HTTPError, ValueError) as exc:
-            await db.rollback()
-            log.warning("the C.L.I.P tab was not pinned in a meeting: %s", type(exc).__name__)
-            return False
-        owed = row.notice_owed
-        row.tab_pinned = True
-        row.notice_owed = False
-        await db.commit()
-        if owed:
+        if not row.tab_pinned:
+            try:
+                await graph.pin_tab(thread, self.catalog, settings.teams_app_base_url)
+            except (httpx.HTTPError, ValueError) as exc:
+                await db.rollback()
+                log.warning("the C.L.I.P tab was not pinned in a meeting: %s", type(exc).__name__)
+                return False
+            row.tab_pinned = True
+
+        sent = False
+        if row.notice_owed:
             try:
                 await graph.notify(
                     thread,
@@ -439,8 +436,12 @@ class MeetingWatch:
                 )
             except httpx.HTTPError as exc:
                 log.warning("the lecturer was not told about a meeting: %s", type(exc).__name__)
+            else:
+                row.notice_owed = False
+                sent = True
+        await db.commit()
         log.info("C.L.I.P is in a class meeting a lecturer organises")
-        return owed
+        return sent
 
 
 watch = MeetingWatch()

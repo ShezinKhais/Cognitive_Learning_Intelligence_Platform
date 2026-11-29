@@ -56,6 +56,12 @@ export default function TeamsLecturerMeetingPage() {
   // The meeting has no session of the lecturer's yet: offer to link one.
   const [unlinked, setUnlinked] = useState(false)
 
+  const [dialogCloseFailed, setDialogCloseFailed] = useState(false)
+
+  function backToMeeting() {
+    if (!closeTeamsDialog()) setDialogCloseFailed(true)
+  }
+
   const meetingId = teams.context?.meetingId ?? hintedMeetingId ?? null
 
   useEffect(() => {
@@ -203,16 +209,23 @@ export default function TeamsLecturerMeetingPage() {
 
   if (unlinked && meetingId && !sessionId) {
     return (
-      <MeetingSessionPicker
-        meetingId={meetingId}
-        onBack={inDialog ? () => { closeTeamsDialog() } : undefined}
-        onLinked={(linked) => {
-          // From the pop-up, the class is set up: back to the call.
-          if (inDialog && closeTeamsDialog()) return
-          setUnlinked(false)
-          setSessionId(linked)
-        }}
-      />
+      <>
+        <MeetingSessionPicker
+          meetingId={meetingId}
+          onBack={inDialog ? backToMeeting : undefined}
+          onLinked={(linked) => {
+            // From the pop-up, the class is set up: back to the call.
+            if (inDialog && closeTeamsDialog()) return
+            setUnlinked(false)
+            setSessionId(linked)
+          }}
+        />
+        {dialogCloseFailed && (
+          <p role="status" className="px-6 pb-4 text-sm">
+            Use the close button at the top of the Teams pop-up to return to the meeting.
+          </p>
+        )}
+      </>
     )
   }
 
@@ -240,10 +253,15 @@ export default function TeamsLecturerMeetingPage() {
           )}
           {inDialog && (
             <button type="button" className={buttonStyles({ intent: 'quiet', className: 'mt-3' })}
-              onClick={() => closeTeamsDialog()}>
+              onClick={backToMeeting}>
               <ArrowLeft size={16} aria-hidden />
               Back to the meeting
             </button>
+          )}
+          {dialogCloseFailed && (
+            <p className="mt-2 text-sm">
+              Use the close button at the top of the Teams pop-up to return to the meeting.
+            </p>
           )}
         </section>
       </main>

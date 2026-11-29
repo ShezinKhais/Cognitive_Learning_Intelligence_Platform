@@ -386,3 +386,41 @@ async def test_incomplete_install_is_pinned_only_once_by_overlapping_sweeps(lect
     assert sorted(results) == [0, 1]
     assert graph.tabs == [thread]
     assert len(graph.notices) == 1
+
+
+@pytest.mark.parametrize(
+    ("app", "is_meeting"),
+    [("catalog", True), (None, True), ("different-app", False)],
+)
+def test_meeting_tab_checks_configuration_and_catalog(app, is_meeting):
+    from app.services.teams_meeting_watch import is_clip_tab
+
+    url = "https://clip.example/teams/meeting"
+    tab = {
+        "teamsApp": {"id": app},
+        "configuration": {"entityId": "clip.meeting", "contentUrl": url},
+    }
+    assert is_clip_tab(tab, "catalog", url) is is_meeting
+    tab["configuration"]["entityId"] = "clip.personal"
+    assert not is_clip_tab(tab, "catalog", url)
+
+
+async def test_failed_notification_is_retried_without_repinning(lecturer, monkeypatch):
+    thread = _thread()
+    graph = _Graph({lecturer["aad"]: [_class(lecturer, thread)]})
+    send = graph.notify
+    watch = MeetingWatch()
+    args = (lecturer["settings"], graph, None, lecturer["factory"])
+
+    async def unavailable(*args):
+        raise httpx.ConnectError("unavailable")
+
+    monkeypatch.setattr(graph, "notify", unavailable)
+    assert await watch.sweep(*args) == 0
+    assert graph.tabs == [thread]
+
+    monkeypatch.setattr(graph, "notify", send)
+    assert await watch.sweep(*args) == 1
+    assert await watch.sweep(*args) == 0
+    assert graph.tabs == [thread]
+    assert len(graph.notices) == 1

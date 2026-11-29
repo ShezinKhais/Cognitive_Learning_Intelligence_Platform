@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import Principal
 from app.core.config import Settings
 from app.core.errors import (
+    ClipError,
     ConflictError,
     PermissionError_,
     ServiceUnavailableError,
@@ -199,7 +200,7 @@ async def resolve_short_meeting(
         async with httpx.AsyncClient(timeout=5, follow_redirects=False) as client:
             headers = {"Authorization": f"Bearer {await graph_token(client, settings)}"}
             return await lookup_short_meeting(client, headers, teams_user, short_id)
-    except (httpx.HTTPError, ServiceUnavailableError, ValueError) as exc:
+    except (httpx.HTTPError, ClipError, ValueError) as exc:
         log.info("Teams short-link lookup failed: %s", type(exc).__name__)
         return None
 

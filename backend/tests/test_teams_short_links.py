@@ -54,3 +54,44 @@ async def test_short_link_lookup_checks_the_organiser_and_never_sends_the_passco
     async with httpx.AsyncClient(transport=httpx.MockTransport(graph)) as client:
         thread = await lookup_short_meeting(client, {}, organiser, MEETING_NUMBER)
     assert thread == (THREAD if case in ("organiser", "full_link") else None)
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, 429])
+async def test_token_endpoint_errors_keep_the_short_link_guidance(monkeypatch, status):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from app.core.errors import ValidationError
+    from app.services import meeting_organiser as organiser
+
+    client = httpx.AsyncClient
+
+    def token_endpoint(request):
+        assert request.url.host == "login.microsoftonline.com"
+        return httpx.Response(status)
+
+    monkeypatch.setattr(
+        organiser.TeamsUserMappingRepository,
+        "teams_user_for",
+        AsyncMock(return_value=str(uuid4())),
+    )
+    monkeypatch.setattr(
+        organiser.httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(token_endpoint), **kwargs),
+    )
+    settings = SimpleNamespace(
+        tenant_id=str(uuid4()),
+        teams_notifications_enabled=True,
+        client_id="app",
+        client_secret="secret",
+    )
+
+    with pytest.raises(ValidationError) as error:
+        await organiser.meeting_for_join_link(
+            None,
+            f"https://teams.microsoft.com/meet/{MEETING_NUMBER}",
+            settings,
+            principal=SimpleNamespace(user_id=uuid4()),
+        )
+    assert organiser.SHORT_LINK_MESSAGE in str(error.value)
