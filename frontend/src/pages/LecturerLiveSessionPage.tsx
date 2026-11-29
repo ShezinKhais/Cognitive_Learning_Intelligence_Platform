@@ -153,6 +153,12 @@ export default function LecturerLiveSessionPage() {
   const [lessonPlanPending, setLessonPlanPending] = useState(false)
   const [details, setDetails] = useState<SessionSummary | null>(null)
   const [confirmingEnd, setConfirmingEnd] = useState(false)
+  // Read again when the class starts, pauses or ends, wherever that happened
+  // (this page, another tab, or the linked Teams meeting), so started_at and
+  // ended_at are current. The status bar counts from started_at, when the
+  // class actually began: its timetabled starts_at showed 0:00 for a class
+  // started early and counted the delay for one started late.
+  const liveStatus = sessionState?.status
   useEffect(() => {
     if (!sessionId) return
     let cancelled = false
@@ -160,7 +166,7 @@ export default function LecturerLiveSessionPage() {
     return () => {
       cancelled = true
     }
-  }, [sessionId])
+  }, [sessionId, liveStatus])
 
   const [
     actionInProgress,
@@ -645,7 +651,7 @@ export default function LecturerLiveSessionPage() {
       {sessionState?.status === 'active' && (
         <LiveStatusBar
           paused={sessionState.paused}
-          startedAt={details?.starts_at}
+          startedAt={details?.started_at}
           participants={sessionState.participant_count}
           questionOpen={activeQuestion !== null}
           secondsRemaining={secondsRemaining}
