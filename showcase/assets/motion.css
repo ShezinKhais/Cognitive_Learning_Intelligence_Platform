@@ -2,7 +2,7 @@
    and infographics that build themselves. Only when motion is allowed and
    JavaScript is running, so nothing is ever left hidden. */
 
-:root { --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); }
+:root { --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.22, 1, .36, 1); }
 
 /* Scroll progress: a thin bar with the highlighter tick at its tip. */
 .progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 60; pointer-events: none; }
@@ -18,7 +18,7 @@
 /* Explainer: point at a kind of answer to see it across the lesson. */
 .fact { cursor: default; border-radius: 10px; padding: 8px 10px; margin: -8px -10px; transition: background-color .2s ease; }
 .fact:hover, .fact:focus-visible, .fact.on { background: var(--muted); }
-.big-strip .tick i { transition: height 1s var(--ease), opacity .25s ease, filter .25s ease; }
+.big-strip .tick i { transition: opacity .25s ease, filter .25s ease; }
 .big-strip[data-focus] .tick i { opacity: .22; }
 .big-strip[data-focus='r'] .tick .r, .big-strip[data-focus='p'] .tick .p, .big-strip[data-focus='w'] .tick .w { opacity: 1; }
 .strip-hint { font-size: .9rem; color: var(--muted-foreground); }
