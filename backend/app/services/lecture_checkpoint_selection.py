@@ -17,6 +17,7 @@ from app.services.lecture_question_match import (
 
 PAGE_SIZE = 100
 MAX_CANDIDATES = 500
+MAX_NOTES = 1200
 SEMANTIC_CANDIDATES = 16
 SEMANTIC_WINDOW_COUNT = 12
 SEMANTIC_MIN_COSINE = 0.82
@@ -39,8 +40,10 @@ async def choose_recent_question(db, session, checkpoint_at, *, semantic=False) 
             DiscussionNote.occurred_at >= beginning,
             DiscussionNote.occurred_at <= checkpoint_at,
         )
-        .order_by(DiscussionNote.occurred_at, DiscussionNote.note_id)
-        .limit(1200)
+        # Newest first, so a long window keeps the notes nearest the
+        # checkpoint; recent_transcript_segments puts them back in order.
+        .order_by(DiscussionNote.occurred_at.desc(), DiscussionNote.note_id.desc())
+        .limit(MAX_NOTES)
     )
 
     segments = recent_transcript_segments(result.all(), checkpoint_at)
