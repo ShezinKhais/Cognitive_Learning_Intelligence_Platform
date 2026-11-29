@@ -14,9 +14,11 @@
   /* ---------- ticker ---------- */
   const track = document.querySelector('.ticker-track')
   if (track) {
-    const words = ['Questions from your slides', 'Live checkpoints in Teams', 'Alerts that say what to revisit', 'A tutor that knows the lecture',
-      'Local AI models', 'Indicators worked out on the device', 'Consent and an audit log', 'Private progress for every student']
-    track.innerHTML = [...words, ...words].map((w, i) => `<span${i >= words.length ? ' aria-hidden="true"' : ''}>${w}</span>`).join('')
+    const words = [['presentation', 'Questions from your slides'], ['list-checks', 'Live checkpoints in Teams'],
+      ['bell-ring', 'Alerts that say what to revisit'], ['graduation-cap', 'A tutor that knows the lecture'], ['cpu', 'Local AI models'],
+      ['scan-eye', 'Indicators worked out on the device'], ['clipboard-check', 'Consent and an audit log'], ['lock-keyhole', 'Private progress for every student']]
+    const svg = (name) => `<svg class="tk-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${window.CLIP_ICONS?.[name] || ''}</svg>`
+    track.innerHTML = [...words, ...words].map(([icon, w], i) => `<span${i >= words.length ? ' aria-hidden="true"' : ''}>${svg(icon)}${w}</span>`).join('')
   }
 
   /* ---------- the class grid ---------- */

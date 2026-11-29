@@ -14,6 +14,23 @@ import re
 import sys
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / "showcase"
+
+
+def _site_headers():
+    lines = (SITE / "_headers").read_text(encoding="utf-8").splitlines()
+    out, inside = [], False
+    for line in lines:
+        if not line.strip() or line.startswith("#"):
+            continue
+        if not line.startswith(" "):
+            inside = line.strip() == "/*"
+        elif inside:
+            name, _, value = line.strip().partition(":")
+            out.append((name.strip(), value.strip()))
+    return out
+
+
+SITE_HEADERS = _site_headers()
 RANGE = re.compile(r"bytes=(\d*)-(\d*)$")
 
 
@@ -23,6 +40,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Accept-Ranges", "bytes")
+        # The site-wide headers from _headers, so local testing meets the same CSP.
+        for name, value in SITE_HEADERS:
+            self.send_header(name, value)
         super().end_headers()
 
     def send_head(self):
