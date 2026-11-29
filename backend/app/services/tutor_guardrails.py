@@ -805,7 +805,11 @@ class StreamVetter:
         """Add model text. Returns the text now safe to send, possibly empty."""
         if self.blocked:
             return ""
-        self._pending += delta
+        # Backticks are how a model marks code ("`factorial(n)`"). The panel
+        # shows plain text, and contains_markup refuses a backtick, so a
+        # programming answer was withheld whole. Drop them, as **bold** is
+        # unwrapped: the code reads the same without them.
+        self._pending += delta.replace("`", "")
         partial = vet_answer(self._released + self._pending, self._policy, final=False)
         if not partial.ok:
             self.verdict = partial

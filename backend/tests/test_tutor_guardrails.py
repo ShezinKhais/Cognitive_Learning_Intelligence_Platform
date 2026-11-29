@@ -570,6 +570,26 @@ class TestStreamVetter:
         assert released + tail == text
         assert vetter.released_text == text
 
+    def test_code_in_backticks_is_shown_as_plain_text_not_withheld(self) -> None:
+        text = (
+            "A base case stops `factorial(n)` from calling itself forever. "
+            "What does ```factorial(0)``` return? [1]"
+        )
+        vetter = StreamVetter(POLICY)
+        released = stream(vetter, [text[i : i + 4] for i in range(0, len(text), 4)])
+        tail, verdict = vetter.finish()
+        assert verdict.ok
+        assert released + tail == (
+            "A base case stops factorial(n) from calling itself forever. "
+            "What does factorial(0) return? [1]"
+        )
+
+    def test_html_is_still_withheld(self) -> None:
+        vetter = StreamVetter(POLICY)
+        stream(vetter, ["See <img src=x onerror=alert(1)> here. [1]"])
+        _, verdict = vetter.finish()
+        assert AnswerViolation.MARKUP in verdict.violations
+
     def test_text_is_held_until_its_sentence_is_complete(self) -> None:
         vetter = StreamVetter(POLICY)
         assert vetter.feed("Which layers hold the general features") == ""
