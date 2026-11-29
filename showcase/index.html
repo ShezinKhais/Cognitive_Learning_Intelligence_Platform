@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C.L.I.P: know who is following, live in Teams</title>
+<meta name="description" content="C.L.I.P checks understanding during live online classes in Microsoft Teams and shows lecturers, while they are still teaching, who is following and what to revisit.">
+<meta name="theme-color" content="#5b5fc7">
+<link rel="icon" href="assets/teams-icon.png">
+<link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="index.html" aria-label="C.L.I.P home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html" aria-current="page">Overview</a>
+      <a href="product.html">Product tour</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="team.html">Team</a>
+    </nav>
+    <div class="header-end">
+      <div class="theme-switch" role="group" aria-label="Theme">
+        <button type="button" data-theme="device" aria-label="Match device"><svg data-i="monitor"></svg></button>
+        <button type="button" data-theme="light" aria-label="Light"><svg data-i="sun"></svg></button>
+        <button type="button" data-theme="dark" aria-label="Dark"><svg data-i="moon"></svg></button>
+      </div>
+      <a class="btn btn-primary" href="team.html#contact">Request a demo</a>
+      <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg data-i="menu"></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1>Know who’s following while you’re still teaching.</h1>
+      <p class="lead">C.L.I.P asks short questions from your own slides during a live Teams class, and shows you, as the answers come in, who has it and what to go over again.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="product.html">Take the product tour</a>
+        <a class="btn btn-secondary" href="#film"><svg data-i="play"></svg>Watch the demo</a>
+      </div>
+      <p class="hero-note"><img src="assets/teams-icon.png" alt="">Runs inside Microsoft Teams meetings. Try the checkpoint in the C.L.I.P panel.</p>
+    </div>
+
+    <div>
+      <div class="meeting" aria-label="A Teams class with the C.L.I.P panel open">
+        <div class="meeting-bar">
+          <span class="title">CSIT321 Lecture 5: Recursion</span>
+          <span class="time">24:13</span>
+          <span class="tools" aria-hidden="true">
+            <span class="tool"><svg data-i="message-square-text"></svg></span>
+            <span class="tool"><svg data-i="users"></svg></span>
+            <span class="tool on"><svg data-i="layout-panel-left"></svg></span>
+            <span class="tool"><svg data-i="video-off"></svg></span>
+            <span class="tool"><svg data-i="mic-off"></svg></span>
+            <span class="leave">Leave</span>
+          </span>
+        </div>
+        <div class="meeting-body">
+          <div class="stage" aria-hidden="true">
+            <div class="tile lecturer speaking"><span class="avatar" style="background:#c9cbff">DO</span><span class="who">Dr. O, lecturer</span></div>
+            <div class="tile"><span class="avatar" style="background:#ffd8a8">AM</span><span class="who"><svg data-i="mic-off"></svg>Amira</span></div>
+            <div class="tile"><span class="avatar" style="background:#b2f2bb">KR</span><span class="who"><svg data-i="mic-off"></svg>Karan</span></div>
+            <div class="tile"><span class="avatar" style="background:#a5d8ff">LS</span><span class="who"><svg data-i="mic-off"></svg>Lina</span></div>
+            <div class="tile"><span class="avatar" style="background:#eebefa">YT</span><span class="who"><svg data-i="mic-off"></svg>Yusuf</span></div>
+            <div class="tile"><span class="avatar" style="background:#ffe066">+34</span><span class="who">34 more</span></div>
+          </div>
+
+          <aside class="panel" aria-label="C.L.I.P panel">
+            <div class="panel-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</div>
+            <div class="panel-body">
+              <div class="checkpoint">
+                <div class="checkpoint-top">
+                  <span class="live">Live checkpoint</span>
+                  <span class="clock"><svg data-i="clock-3"></svg><span id="cp-clock">30s</span></span>
+                </div>
+                <div class="timer"><i id="cp-timer"></i></div>
+                <form id="checkpoint-form">
+                  <fieldset>
+                    <legend>What does a base case do in a recursive function?</legend>
+                    <label class="option"><input type="radio" name="cp" value="loop">Repeats the call until it succeeds</label>
+                    <label class="option"><input type="radio" name="cp" value="base">Stops the recursion</label>
+                    <label class="option"><input type="radio" name="cp" value="stack">Adds a frame to the call stack</label>
+                    <label class="option"><input type="radio" name="cp" value="memo">Stores earlier results</label>
+                  </fieldset>
+                  <button type="submit" disabled>Submit answer</button>
+                </form>
+                <div class="feedback" id="checkpoint-feedback" hidden aria-live="polite"><b></b><span></span></div>
+              </div>
+            </div>
+            <p class="panel-foot">Only you see your answers. Your lecturer sees the class as a whole.</p>
+          </aside>
+        </div>
+      </div>
+
+      <div class="lecturer-view" aria-live="polite">
+        <div class="lv-head"><h3>How the class is answering</h3><span id="strip-status">Question 4 is open</span></div>
+        <div class="strip" aria-label="One tick per question, filled by how the answers went">
+          <span class="tick"><i class="w" style="height:8%"></i><i class="p" style="height:12%"></i><i class="r" style="height:80%"></i></span>
+          <span class="tick"><i class="w" style="height:14%"></i><i class="p" style="height:16%"></i><i class="r" style="height:70%"></i></span>
+          <span class="tick"><i class="w" style="height:10%"></i><i class="p" style="height:18%"></i><i class="r" style="height:72%"></i></span>
+          <span class="tick waiting" id="tick-now"><i class="w"></i><i class="p"></i><i class="r"></i></span>
+        </div>
+        <div class="strip-legend"><span><i style="background:var(--success)"></i>Right</span><span><i style="background:var(--warning)"></i>Partly right</span><span><i style="background:var(--critical)"></i>Wrong</span></div>
+        <div class="alert" id="class-alert" hidden>
+          <svg data-i="triangle-alert"></svg>
+          <div><b>14 students missed the base case.</b>Most chose “adds a frame to the call stack”. Section 2 covers it; go over it before moving on.</div>
+        </div>
+      </div>
+      <p class="illustrative">Illustrative class. The panel and strip match the real app.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap explainer">
+    <figure class="big-strip" aria-label="A lesson's checkpoints as ticks">
+      <span class="tick"><i class="w" style="--h:6%"></i><i class="p" style="--h:10%"></i><i class="r" style="--h:84%"></i></span>
+      <span class="tick"><i class="w" style="--h:12%"></i><i class="p" style="--h:18%"></i><i class="r" style="--h:70%"></i></span>
+      <span class="tick"><i class="w" style="--h:9%"></i><i class="p" style="--h:16%"></i><i class="r" style="--h:75%"></i></span>
+      <span class="tick"><i class="w" style="--h:36%"></i><i class="p" style="--h:20%"></i><i class="r" style="--h:44%"></i></span>
+      <span class="tick"><i class="w" style="--h:10%"></i><i class="p" style="--h:14%"></i><i class="r" style="--h:76%"></i></span>
+      <span class="tick" style="background:var(--highlight)"></span>
+    </figure>
+    <div class="facts">
+      <h2>A lesson, one tick at a time.</h2>
+      <p class="lead">Every checkpoint becomes a tick on the lecturer’s screen, filled by how the class answered. It’s the same shape as our logo, and it’s where a dip shows up before the end-of-term exam does.</p>
+      <div class="fact" style="--c:var(--success)"><div><h3>Mastered</h3><p>The class has it. Keep your pace.</p></div></div>
+      <div class="fact" style="--c:var(--warning)"><div><h3>Partly there</h3><p>A key point is missing. A short example usually closes the gap.</p></div></div>
+      <div class="fact" style="--c:var(--critical)"><div><h3>Struggling</h3><p>It hasn’t landed. C.L.I.P tells you which slide to go back to, while it’s still on screen.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Before, during and after every class.</h2>
+      <p class="lead">These are screens from the working platform, taken from a real class run on it.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-copy">
+          <span class="step-num"><b>1</b>Before class</span>
+          <h3>Questions from your own slides</h3>
+          <p class="muted">Upload a PDF, PowerPoint, Word or text file. C.L.I.P reads it and drafts short questions, each tied to the section it came from. Nothing reaches a class until you approve it.</p>
+          <ul>
+            <li><svg data-i="upload"></svg>Drafts appear while the file is still processing</li>
+            <li><svg data-i="list-checks"></svg>Approve, edit or reject each one, or all at once</li>
+            <li><svg data-i="file-text"></svg>Every question shows the lines it was drawn from</li>
+          </ul>
+        </div>
+        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Review questions</span></div><img data-shot="lecturer-review" src="assets/screens/lecturer-review-light.webp" alt="The lecturer's question review page, with drafted questions from a recursion lecture" loading="lazy" width="2880" height="1800"></figure>
+      </div>
+      <div class="step">
+        <div class="step-copy">
+          <span class="step-num"><b>2</b>During class</span>
+          <h3>Checkpoints in the Teams side panel</h3>
+          <p class="muted">Every 15 to 20 minutes, or whenever you choose, a question opens for every student at once. You watch the answers land and get an alert that says what to revisit.</p>
+          <ul>
+            <li><svg data-i="radio-tower"></svg>Opens for the whole class in under two seconds</li>
+            <li><svg data-i="bell"></svg>Alerts name the topic, not just the score</li>
+            <li><svg data-i="users"></svg>Breakout room activity, without leaving the call</li>
+          </ul>
+        </div>
+        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Live class</span></div><img data-shot="lecturer-live-lower" src="assets/screens/lecturer-live-lower-light.webp" alt="The lecturer's live view: an open question, the answer strip and topics to revisit" loading="lazy" width="2880" height="1800"></figure>
+      </div>
+      <div class="step">
+        <div class="step-copy">
+          <span class="step-num"><b>3</b>After class</span>
+          <h3>A tutor that knows the lecture</h3>
+          <p class="muted">Students can ask the learning assistant about the class. It answers from your material and shows its sources, and it never gives away a quiz answer.</p>
+          <ul>
+            <li><svg data-i="message-square-text"></svg>Socratic: it checks understanding back</li>
+            <li><svg data-i="history"></svg>Private progress over time for each student</li>
+            <li><svg data-i="scroll-text"></svg>Session reports and minutes for the lecturer</li>
+          </ul>
+        </div>
+        <figure class="shot"><div class="shot-bar"><i></i><i></i><i></i><span>Learning assistant</span></div><img data-shot="student-tutor" src="assets/screens/student-tutor-light.webp" alt="The student's learning assistant answering a question about base cases, with a citation to the lecture" loading="lazy" width="2880" height="1800"></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>It lives where the class already is.</h2>
+      <p class="lead">C.L.I.P is a Microsoft Teams app as well as a website. Students don’t install anything or open another tab.</p>
+    </div>
+    <div class="teams-grid">
+      <div><svg data-i="calendar-clock"></svg><h3>Joins class meetings by itself</h3><p>A meeting whose title names a course gets C.L.I.P added, and the lecturer gets a notice saying which class it will run.</p></div>
+      <div><svg data-i="layout-panel-left"></svg><h3>Starts with the meeting</h3><p>When the lecturer joins, the class starts. Students joining get the panel opened for them, and it ends when the call does.</p></div>
+      <div><svg data-i="users"></svg><h3>Knows who is really there</h3><p>Attendance counts students in the call and in C.L.I.P once each, and breakout rooms report their activity back.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap privacy-grid">
+    <div class="section-head" style="margin-bottom:0">
+      <h2>Built for trust before scale.</h2>
+      <p class="decides">The AI suggests. <mark>The lecturer decides.</mark> It isn’t grading, and it isn’t proctoring.</p>
+      <p><a class="btn btn-secondary" href="privacy.html">How we handle data</a></p>
+    </div>
+    <ul class="promises">
+      <li><svg data-i="eye-off"></svg><div><h3>Video never leaves the device</h3><p>Optional camera and microphone indicators are worked out in the student’s browser. Only an estimate is sent.</p></div></li>
+      <li><svg data-i="server"></svg><div><h3>AI that runs on our own server</h3><p>Lecture material and answers stay on infrastructure C.L.I.P runs, not an outside AI service.</p></div></li>
+      <li><svg data-i="shield-check"></svg><div><h3>Consent first, and changeable</h3><p>Each permission is separate, off by default, and leaving them off never counts against a student.</p></div></li>
+      <li><svg data-i="scroll-text"></svg><div><h3>Retention, deletion and an audit log</h3><p>Data is purged after 90 days, deletions need a second administrator, and every access is recorded.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="section-head"><h2>One platform, three roles.</h2></div>
+    <div class="roles">
+      <a class="role" href="product.html#lecturers"><svg data-i="presentation"></svg><h3>Lecturers</h3><ul><li>Approve questions built from their slides</li><li>Follow understanding as it happens</li><li>Read what to revisit, and the report after</li></ul><span class="more">Lecturer tour</span></a>
+      <a class="role" href="product.html#students"><svg data-i="graduation-cap"></svg><h3>Students</h3><ul><li>Answer quick checks inside Teams</li><li>See their own progress, privately</li><li>Ask a tutor that knows the lecture</li></ul><span class="more">Student tour</span></a>
+      <a class="role" href="product.html#administrators"><svg data-i="building-2"></svg><h3>Administrators</h3><ul><li>Import timetables and class rosters</li><li>Manage accounts and course access</li><li>Govern consent, retention and deletion</li></ul><span class="more">Administrator tour</span></a>
+    </div>
+  </div>
+</section>
+
+<section id="film">
+  <div class="wrap">
+    <div class="section-head"><h2>See it in a class.</h2><p class="lead">Two minutes, from uploading slides to the lecturer’s alert.</p></div>
+    <div class="film">
+      <video preload="none" playsinline poster="assets/screens/lecturer-live-dark.webp"><source src="assets/clip-demo.mp4" type="video/mp4"></video>
+      <button class="play" type="button"><span><svg data-i="play"></svg></span>Play the demo</button>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="section-head"><h2>Tested like a real lecture hall.</h2></div>
+    <div class="numbers">
+      <div class="number"><b>40</b><p>students connected at once in a simulated live class</p></div>
+      <div class="number"><b>&lt;2s</b><p>for a question to reach every student under load</p></div>
+      <div class="number"><b>15–20</b><p>minutes between automatic checkpoints</p></div>
+      <div class="number"><b>0</b><p>video or microphone recordings stored</p></div>
+    </div>
+    <p class="proof-note">We also shut the server down in the middle of a question and restart it. Every student’s app reconnects on its own, and no answer is lost or counted twice.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap contact">
+    <div class="section-head" style="margin-bottom:0">
+      <h2>See C.L.I.P in your own class.</h2>
+      <p class="lead">Lecturers, universities and partners: we’ll run a live session with you.</p>
+    </div>
+    <div>
+      <div class="actions">
+        <a class="btn btn-primary" href="mailto:clip4learning@gmail.com?subject=C.L.I.P%20demo"><svg data-i="mail"></svg>Request a demo</a>
+        <button class="btn btn-secondary" type="button" data-copy="clip4learning@gmail.com"><svg data-i="copy"></svg>Copy email address</button>
+      </div>
+      <p class="copied" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="wordmark" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav aria-label="Footer"><a href="product.html">Product tour</a><a href="privacy.html">Privacy</a><a href="team.html">Team</a><a href="mailto:clip4learning@gmail.com">clip4learning@gmail.com</a></nav>
+    <p>Cognitive Learning Intelligence Platform. A final-year project at the University of Wollongong in Dubai, 2026.</p>
+  </div>
+</footer>
+
+<script src="assets/icons.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>
