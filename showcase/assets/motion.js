@@ -8,9 +8,33 @@
   const h1 = document.querySelector('.hero h1')
   if (h1 && !h1.dataset.split) {
     h1.dataset.split = '1'
-    const words = h1.textContent.trim().split(/\s+/)
+    // Words rise one by one; a highlighted phrase rises as one piece.
+    const pieces = []
+    h1.childNodes.forEach((n) => {
+      if (n.nodeType === 3) n.textContent.trim().split(/\s+/).filter(Boolean).forEach((w) => pieces.push(w))
+      else pieces.push(n.outerHTML)
+    })
     h1.setAttribute('aria-label', h1.textContent.trim())
-    h1.innerHTML = words.map((w, i) => `<span class="w" aria-hidden="true" style="--i:${i}">${w}</span>`).join(' ')
+    h1.innerHTML = pieces.map((w, i) => `<span class="w" aria-hidden="true" style="--i:${i}">${w}</span>`).join(' ')
+  }
+
+  /* ---------- the highlighter ---------- */
+  // In the hero it sweeps once the words are up; elsewhere as it scrolls into view.
+  const strokes = [...document.querySelectorAll('.hl')].filter((el) => !el.closest('.intro-overlay'))
+  const heroStroke = strokes.filter((el) => el.closest('.hero, .page-head'))
+  const startHero = () => setTimeout(() => heroStroke.forEach((el) => el.classList.add('on')), still ? 0 : 1200)
+  if (root.classList.contains('intro')) addEventListener('clip:intro-done', startHero, { once: true })
+  else startHero()
+  const later = strokes.filter((el) => !heroStroke.includes(el))
+  if (still || !('IntersectionObserver' in window)) later.forEach((el) => el.classList.add('on'))
+  else {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return
+      e.target.style.setProperty('--hl-delay', '.25s')
+      e.target.classList.add('on')
+      io.unobserve(e.target)
+    }), { rootMargin: '0px 0px -15% 0px' })
+    later.forEach((el) => io.observe(el))
   }
   document.querySelectorAll('.meeting .tile').forEach((t, i) => t.style.setProperty('--i', i))
   document.querySelectorAll('.lecturer-view .tick').forEach((t, i) => t.style.setProperty('--i', i))

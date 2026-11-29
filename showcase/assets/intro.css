@@ -1,0 +1,50 @@
+/* The highlighter, and the opening on a visitor's first page. Both are the
+   app's own: the stroke from its sign-in page, the intro from after sign-in. */
+
+/* ---------- highlighter ---------- */
+/* A full-height stroke that sweeps in behind the words, with the same words in
+   ink uncovered alongside it, so no letter is ever light on yellow. */
+.hl { position: relative; display: inline-block; white-space: nowrap; isolation: isolate; }
+.hl::before {
+  content: ''; position: absolute; inset: .08em -.12em .02em; z-index: -1; border-radius: 4px;
+  background: var(--highlight); transform-origin: left;
+}
+.hl[data-ink]::after { content: attr(data-ink); position: absolute; inset: 0; color: var(--highlight-foreground, #3d3200); }
+.js .hl::before { transform: scaleX(0); transition: transform .7s cubic-bezier(.3, 0, .1, 1) var(--hl-delay, 0s); }
+.js .hl[data-ink]::after { clip-path: inset(0 100% 0 0); transition: clip-path .7s cubic-bezier(.3, 0, .1, 1) var(--hl-delay, 0s); }
+.js .hl.on::before { transform: none; }
+.js .hl.on[data-ink]::after { clip-path: inset(0 0 0 0); }
+@media (prefers-reduced-motion: reduce) { .js .hl::before, .js .hl[data-ink]::after { transition: none; } }
+
+/* ---------- first-visit opening ---------- */
+html.intro body { overflow: hidden; }
+html.intro .site-header .wordmark { visibility: hidden; }
+/* The flown-in name lands on a mark that is already drawn. */
+html.intro-done .site-header .wordmark .mark i { animation: none; }
+/* The page waits underneath; its own opening plays once the intro lifts. */
+html.intro .hero *, html.intro .page-head * , html.intro .site-header * { animation-play-state: paused !important; }
+
+.intro-overlay {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; cursor: pointer;
+  background: var(--background); transition: background-color .45s ease .1s;
+}
+.intro-overlay.leave { background-color: transparent; pointer-events: none; }
+.intro-stack { display: grid; justify-items: center; gap: 22px; }
+.intro-brand {
+  display: inline-flex; align-items: center; gap: .48em; transform-origin: 0 0;
+  font-weight: 800; font-size: clamp(3rem, 9vw, 4.6rem); letter-spacing: -0.01em; line-height: 1; color: var(--foreground);
+}
+/* The header wordmark's proportions (26px mark, 5px ticks, 10px gap at 1.3rem), so it lands exactly. */
+.intro-brand .mark { height: 1.25em; gap: .144em; }
+.intro-brand .mark i { width: .24em; border-radius: .1em; transform-origin: bottom; transform: scaleY(0); animation: grow .8s var(--spring, cubic-bezier(.22, 1, .36, 1)) forwards; }
+.intro-brand .mark i:nth-child(2) { animation-delay: .12s; }
+.intro-brand .mark i:nth-child(3) { animation-delay: .24s; }
+.intro-brand .mark i:nth-child(4) { animation-delay: .36s; }
+.intro-brand .hl { --hl-delay: .5s; }
+.intro-sub { margin: 0; color: var(--muted-foreground); font-size: clamp(1rem, 2.4vw, 1.2rem); opacity: 0; transform: translateY(6px); animation: rise .5s var(--ease, ease) .75s forwards; }
+.intro-overlay.leave .intro-sub { opacity: 0; transition: opacity .2s ease; animation: none; }
+.intro-brand.fly { transition: transform .65s cubic-bezier(.65, 0, .25, 1); }
+.intro-brand.fly .hl::before { transition: opacity .3s ease .3s; opacity: 0; }
+.intro-brand.fly .hl[data-ink]::after { transition: opacity .3s ease .3s; opacity: 0; }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes rise { to { opacity: 1; transform: none; } }
