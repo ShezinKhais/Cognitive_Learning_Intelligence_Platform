@@ -96,3 +96,8 @@
 .film:not(.pending) .play span .icon { width: 26px; height: 26px; }
 .film:not(.pending) .play { background: linear-gradient(180deg, transparent 55%, rgba(18, 19, 32, .6)); }
 .film.playing .play { display: none; }
+
+/* Icon beside the heading rather than a tile stacked above it. */
+.node { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; }
+.node > p, .node > .blocked { grid-column: 1 / -1; }
+.node .ico { width: 40px; height: 40px; border-radius: 10px; }
