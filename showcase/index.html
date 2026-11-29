@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="assets/site.css">
 <link rel="stylesheet" href="assets/motion.css">
 <link rel="stylesheet" href="assets/pieces.css">
+<link rel="stylesheet" href="assets/features.css">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -30,6 +31,8 @@
     <nav class="nav" id="site-nav" aria-label="Main">
       <a href="index.html" aria-current="page">Overview</a>
       <a href="product.html">Product tour</a>
+      <a href="built.html">How it’s built</a>
+      <a href="guides.html">Guides</a>
       <a href="privacy.html">Privacy</a>
       <a href="team.html">Team</a>
     </nav>
@@ -56,6 +59,7 @@
       <div class="actions">
         <a class="btn btn-primary" href="product.html">Take the product tour</a>
         <a class="btn btn-secondary" href="#film"><svg data-i="play"></svg>Watch the demo</a>
+        <a class="btn btn-secondary" data-live-demo hidden target="_blank" rel="noopener"><span class="live-dot" aria-hidden="true"></span>Try the live app</a>
       </div>
       <p class="hero-note"><img src="assets/teams-icon.png" alt="">Runs inside Microsoft Teams meetings. Try the checkpoint in the C.L.I.P panel.</p>
       <a class="scroll-cue" href="#lesson"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>See how a lesson looks</a>
@@ -338,6 +342,13 @@
   </div>
 </section>
 
+<section class="band" id="faq">
+  <div class="wrap faq-layout">
+    <div class="section-head" style="margin-bottom:0"><h2>Questions people ask.</h2><p class="lead">More detail is in the <a href="privacy.html">privacy page</a> and the <a href="guides.html">guides</a>.</p></div>
+    <div class="faq"><details class="faq-item rv"><summary>Is video or sound recorded?<svg data-i="x"></svg></summary><p>No. Camera and microphone indicators are optional and worked out in the student’s browser; only an estimate is sent. C.L.I.P stores no recordings.</p></details><details class="faq-item rv"><summary>Does it work when cameras are off?<svg data-i="x"></svg></summary><p>Yes. The checkpoints are what show understanding, and they work with every camera and microphone off. The indicators are an extra, not a requirement.</p></details><details class="faq-item rv"><summary>Is C.L.I.P grading students?<svg data-i="x"></svg></summary><p>No. Checkpoint answers show the lecturer how the class is doing; they aren’t marks. The AI suggests what to revisit, and the lecturer decides.</p></details><details class="faq-item rv"><summary>Where does the AI run?<svg data-i="x"></svg></summary><p>On C.L.I.P’s own server. Lecture material and student answers aren’t sent to an outside AI service.</p></details><details class="faq-item rv"><summary>What does a university need to set it up?<svg data-i="x"></svg></summary><p>A Microsoft 365 tenant where an administrator adds the C.L.I.P Teams app and grants its permissions, and a server to run the platform. Timetables and class lists import from a spreadsheet.</p></details><details class="faq-item rv"><summary>Do students need to install anything?<svg data-i="x"></svg></summary><p>No. C.L.I.P opens inside the Teams meeting, or in a browser.</p></details></div>
+  </div>
+</section>
+
 <section>
   <div class="wrap contact">
     <div class="section-head" style="margin-bottom:0">
@@ -359,14 +370,16 @@
 <footer>
   <div class="wrap">
     <a class="wordmark" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
-    <nav aria-label="Footer"><a href="product.html">Product tour</a><a href="privacy.html">Privacy</a><a href="team.html">Team</a><a href="mailto:clip4learning@gmail.com">clip4learning@gmail.com</a></nav>
+    <nav aria-label="Footer"><a href="product.html">Product tour</a><a href="built.html">How it’s built</a><a href="guides.html">Guides</a><a href="privacy.html">Privacy</a><a href="team.html">Team</a><a href="mailto:clip4learning@gmail.com">clip4learning@gmail.com</a></nav>
     <p>Cognitive Learning Intelligence Platform. A final-year project at the University of Wollongong in Dubai, 2026.</p>
   </div>
 </footer>
 
 <script src="assets/icons.js"></script>
 <script src="assets/site.js"></script>
+<script src="assets/site-config.js"></script>
 <script src="assets/pieces.js"></script>
+<script src="assets/features.js"></script>
 <script src="assets/motion.js"></script>
 </body>
 </html>

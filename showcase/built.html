@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it’s built: C.L.I.P</title>
+<meta name="description" content="The architecture behind C.L.I.P: a Teams app and website on one platform, local AI models, and the tests every change passes.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="C.L.I.P">
+<meta property="og:image" content="assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="How it’s built: C.L.I.P">
+<meta property="og:description" content="The architecture behind C.L.I.P: a Teams app and website on one platform, local AI models, and the tests every change passes.">
+<meta name="theme-color" content="#5b5fc7">
+<link rel="icon" href="assets/teams-icon.png">
+<link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/motion.css">
+<link rel="stylesheet" href="assets/pieces.css">
+<link rel="stylesheet" href="assets/features.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="index.html" aria-label="C.L.I.P home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="product.html">Product tour</a>
+      <a href="built.html" aria-current="page">How it’s built</a>
+      <a href="guides.html">Guides</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="team.html">Team</a>
+    </nav>
+    <div class="header-end">
+      <button class="goto" type="button" data-goto aria-label="Go to (Ctrl K)"><svg data-i="search"></svg><span>Go to</span><kbd>Ctrl K</kbd></button>
+      <div class="theme-switch" role="group" aria-label="Theme">
+        <button type="button" data-theme="device" aria-label="Match device"><svg data-i="monitor"></svg></button>
+        <button type="button" data-theme="light" aria-label="Light"><svg data-i="sun"></svg></button>
+        <button type="button" data-theme="dark" aria-label="Dark"><svg data-i="moon"></svg></button>
+      </div>
+      <a class="btn btn-primary" href="team.html#contact">Request a demo</a>
+      <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg data-i="menu"></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<div class="page-head"><div class="wrap">
+  <h1>How it’s built.</h1>
+  <p class="lead">A Teams app and a website on one platform, with its AI running on its own server. Point at any part to see what it does.</p>
+  <p><a class="btn btn-secondary" data-live-demo hidden target="_blank" rel="noopener"><span class="live-dot" aria-hidden="true"></span>Try the live app</a></p>
+</div></div>
+<section style="padding-top:16px"><div class="wrap">
+  <div class="arch rv" data-edges="teams:server web:server device:server server:db server:llm server:speech server:ocr">
+    <svg class="arch-lines" aria-hidden="true"></svg>
+    <div class="arch-col"><span class="arch-label">In the classroom</span><button type="button" class="arch-node" data-node="teams" data-col="clients" aria-describedby="arch-detail"><span class="ico"><svg data-i="layout-panel-left"></svg></span><span><b>Microsoft Teams</b><small>Meeting side panel, the C.L.I.P bot and the tab</small></span><span class="arch-text" hidden>The class runs inside the meeting. The bot hears the meeting start and people join; the side panel is the web app, framed by Teams with single sign-on.</span></button><button type="button" class="arch-node" data-node="web" data-col="clients" aria-describedby="arch-detail"><span class="ico"><svg data-i="monitor"></svg></span><span><b>Web app</b><small>React 19, TypeScript and Vite</small></span><span class="arch-text" hidden>One app for lecturers, students and administrators, in a browser or inside Teams. Live updates arrive over a WebSocket.</span></button><button type="button" class="arch-node" data-node="device" data-col="clients" aria-describedby="arch-detail"><span class="ico"><svg data-i="eye-off"></svg></span><span><b>Student’s device</b><small>Camera and microphone indicators</small></span><span class="arch-text" hidden>Optional indicators are worked out in the browser. Only an estimate is sent; video and sound never leave the device.</span></button></div>
+    <div class="arch-col core"><button type="button" class="arch-node" data-node="server" data-col="core" aria-describedby="arch-detail"><span class="ico"><svg data-i="server"></svg></span><span><b>C.L.I.P server</b><small>FastAPI, WebSockets and background jobs</small></span><span class="arch-text" hidden>Runs live classes and their question cycle, the AI gateway with its queue and fallbacks, material processing, Teams events and scheduled jobs.</span></button></div>
+    <div class="arch-col"><span class="arch-label">On C.L.I.P’s servers</span><button type="button" class="arch-node" data-node="db" data-col="services" aria-describedby="arch-detail"><span class="ico"><svg data-i="history"></svg></span><span><b>PostgreSQL 16 with pgvector</b><small>67 migrations</small></span><span class="arch-text" hidden>Sessions, answers, consent and the audit log, with lecture text stored as vectors so the tutor and the question generator can find it.</span></button><button type="button" class="arch-node" data-node="llm" data-col="services" aria-describedby="arch-detail"><span class="ico"><svg data-i="sparkles"></svg></span><span><b>Local language models</b><small>qwen2.5 and nomic-embed-text through Ollama</small></span><span class="arch-text" hidden>Drafts questions, marks free-text answers and powers the tutor. The models run on C.L.I.P’s own server, not an outside AI service.</span></button><button type="button" class="arch-node" data-node="speech" data-col="services" aria-describedby="arch-detail"><span class="ico"><svg data-i="mic-off"></svg></span><span><b>Speech to text</b><small>faster-whisper, optional</small></span><span class="arch-text" hidden>Live lecture transcription for discussion catch-up, when a lecturer turns it on after the required notice.</span></button><button type="button" class="arch-node" data-node="ocr" data-col="services" aria-describedby="arch-detail"><span class="ico"><svg data-i="file-text"></svg></span><span><b>Document reading</b><small>PDF, PowerPoint, Word and OCR for scans</small></span><span class="arch-text" hidden>Reads uploaded lectures section by section, including scanned slides, so every question can point to where it came from.</span></button></div>
+  </div>
+  <div class="arch-detail" id="arch-detail" aria-live="polite"><b>Point at a part</b><span>Each one shows what it does in a class.</span></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="section-head"><h2>Tested on every change.</h2><p class="lead">Nothing reaches main until every check below passes.</p></div>
+  <div class="numbers">
+    <div class="number"><b>130</b><p>pull requests reviewed and merged</p></div>
+    <div class="number"><b>2,500+</b><p>backend tests, run against PostgreSQL</p></div>
+    <div class="number"><b>360+</b><p>frontend tests</p></div>
+    <div class="number"><b>3</b><p>browsers for the student journey: Chromium, Chrome and Edge</p></div>
+  </div>
+  <ul class="checks rv">
+    <li><svg data-i="check"></svg>Backend tests on a real PostgreSQL database</li>
+    <li><svg data-i="check"></svg>Frontend type checks, lint and unit tests</li>
+    <li><svg data-i="check"></svg>The student journey end to end in the browser</li>
+    <li><svg data-i="check"></svg>A full deployment brought up and checked</li>
+    <li><svg data-i="check"></svg>The Teams app manifest validated</li>
+    <li><svg data-i="check"></svg>Dependency audits for known vulnerabilities</li>
+  </ul>
+</div></section>
+
+<section><div class="wrap">
+  <div class="section-head"><h2>Built to keep a class running.</h2></div>
+  <div class="teams-grid">
+    <div><svg data-i="radio-tower"></svg><h3>Recovers on its own</h3><p>If the server restarts mid-question, every student’s app reconnects and picks up where it was, without losing or double-counting an answer.</p></div>
+    <div><svg data-i="clock-3"></svg><h3>Never waits on the AI</h3><p>Slow model work runs in the background with a queue and fallbacks, so a class keeps moving while questions are drafted or answers marked.</p></div>
+    <div><svg data-i="shield-check"></svg><h3>Guarded at every step</h3><p>Roles are checked on every request, tutor replies are vetted before a student sees them, and a password change signs out every device.</p></div>
+  </div>
+</div></section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="wordmark" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav aria-label="Footer"><a href="product.html">Product tour</a><a href="built.html">How it’s built</a><a href="guides.html">Guides</a><a href="privacy.html">Privacy</a><a href="team.html">Team</a><a href="mailto:clip4learning@gmail.com">clip4learning@gmail.com</a></nav>
+    <p>Cognitive Learning Intelligence Platform. A final-year project at the University of Wollongong in Dubai, 2026.</p>
+  </div>
+</footer>
+
+<script src="assets/icons.js"></script>
+<script src="assets/site.js"></script>
+<script src="assets/site-config.js"></script>
+<script src="assets/pieces.js"></script>
+<script src="assets/features.js"></script>
+<script src="assets/motion.js"></script>
+</body>
+</html>

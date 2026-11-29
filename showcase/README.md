@@ -30,6 +30,10 @@ The demo film is `assets/clip-demo.mp4` (H.264, 1920x1080, 2 minutes, index at t
 
 `assets/motion.css` and `motion.js` give the overview its opening sequence, reveal sections as they scroll in, build the infographics, count up the numbers and show a reading progress bar. `assets/pieces.css` and `pieces.js` hold the interactive pieces adapted from the team's first draft: the feature ticker, the class grid toggle, the 60-minute lecture timeline, the privacy data flow and the tilting team cards. Everything is still and fully visible when the visitor's system asks for reduced motion, and nothing is hidden without JavaScript.
 
+## Live demo button
+
+`assets/site-config.js` holds the address of the running app. Set `liveDemo.on` to `true` on demo day, when the tunnel is up, and redeploy; a "Try the live app" button then appears on the overview and on How it's built. Set it back to `false` afterwards so visitors are not sent to a tunnel that is down.
+
 ## Deploying to Netlify
 
 The folder is ready to deploy as it is:
