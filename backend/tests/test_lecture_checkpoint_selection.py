@@ -152,3 +152,15 @@ async def test_semantic_match_can_select_across_languages_or_abstain(
 
     assert result == (None if ambiguous else matched.question_id)
     assert embed.await_args.args[0][0] == caption
+
+
+async def test_a_full_window_keeps_the_notes_nearest_the_checkpoint(fake_repository):
+    """With more notes than the limit, the newest are read, not the oldest."""
+    now = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
+    db = FakeDb([note(now - timedelta(minutes=1), "Recursion and base cases.")])
+    fake_repository.candidates = [question("What is a base case in recursion?", "recursion")]
+
+    assert await selection.choose_recent_question(db, SimpleNamespace(session_id=uuid4()), now)
+    sql = str(db.queries[0].compile()).lower()
+    assert "order by discussion_note.occurred_at desc, discussion_note.note_id desc" in sql
+    assert db.queries[0]._limit_clause.value == selection.MAX_NOTES
