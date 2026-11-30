@@ -584,6 +584,40 @@ class TestStreamVetter:
             "What does factorial(0) return? [1]"
         )
 
+    def test_template_literal_split_across_chunks_keeps_its_backticks(self) -> None:
+        text = (
+            "A template literal fills in a value. [1]\n"
+            "```javascript\n"
+            "const name = `Ada`;\n"
+            "```\n"
+            "What would `` `Hi ${name}` `` print? [1]"
+        )
+        # Every split point, so each backtick run is cut across chunks somewhere.
+        for cut in range(1, len(text)):
+            vetter = StreamVetter(POLICY)
+            released = stream(vetter, [text[:cut], text[cut:]])
+            tail, verdict = vetter.finish()
+            assert verdict.ok, cut
+            assert released + tail == (
+                "A template literal fills in a value. [1]\n"
+                "const name = `Ada`;\n"
+                "What would `Hi ${name}` print? [1]"
+            ), cut
+
+    def test_code_fence_one_character_at_a_time(self) -> None:
+        text = "Use a base case. [1]\n```py\nif n == 0:\n    return 1\n```\nWhy? [1]"
+        vetter = StreamVetter(POLICY)
+        released = stream(vetter, list(text))
+        tail, verdict = vetter.finish()
+        assert verdict.ok
+        assert released + tail == "Use a base case. [1]\nif n == 0:\n    return 1\nWhy? [1]"
+
+    def test_html_inside_code_is_still_withheld(self) -> None:
+        vetter = StreamVetter(POLICY)
+        stream(vetter, ["Try `<img src=x onerror=alert(1)>` here. [1]"])
+        _, verdict = vetter.finish()
+        assert AnswerViolation.MARKUP in verdict.violations
+
     def test_html_is_still_withheld(self) -> None:
         vetter = StreamVetter(POLICY)
         stream(vetter, ["See <img src=x onerror=alert(1)> here. [1]"])

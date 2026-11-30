@@ -775,6 +775,106 @@ def cited_numbers(text: str, chunk_count: int) -> list[int]:
     return seen
 
 
+class _CodeDelimiters:
+    """Removes Markdown's code delimiters from streamed text, and nothing else.
+
+    The panel shows plain text, so the backticks that open and close a code
+    span or a fenced block, and a fence's language tag, would show as noise.
+    The backticks inside code are part of it: a JavaScript template literal
+    keeps its own. A run of backticks can be split across stream chunks, so
+    one at the end of a chunk is held until the next character says what it
+    was.
+    """
+
+    def __init__(self) -> None:
+        self._mode = "text"  # text | span | info | fence
+        self._ticks = 0  # an unresolved run of backticks
+        self._open = 0  # the length of the run that opened the span or fence
+        self._buf = ""  # a span's content, a fence's info string or current line
+        self._line_start = True
+
+    def feed(self, delta: str) -> str:
+        out: list[str] = []
+        for char in delta:
+            self._step(char, out)
+        return "".join(out)
+
+    def flush(self) -> str:
+        out: list[str] = []
+        if self._mode == "span":
+            if self._ticks == self._open:
+                out.append(self._span_text())
+            else:
+                # Never closed: the content is shown, the opener is not.
+                out.append(self._buf + "`" * self._ticks)
+        elif self._mode == "fence" and not self._closes_fence(self._buf):
+            out.append(self._buf)
+        # In text, a run of backticks at the very end is a stray delimiter; in
+        # info, a fence was opened with nothing in it.
+        self._mode, self._ticks, self._buf = "text", 0, ""
+        return "".join(out)
+
+    def _step(self, char: str, out: list[str]) -> None:
+        if self._mode == "text":
+            if char == "`":
+                self._ticks += 1
+                return
+            if self._ticks:
+                ticks, self._ticks = self._ticks, 0
+                self._open, self._buf = ticks, ""
+                self._mode = "info" if ticks >= 3 and self._line_start else "span"
+                self._step(char, out)
+                return
+            out.append(char)
+            self._line_start = char == "\n" or (self._line_start and char in " \t")
+        elif self._mode == "span":
+            if char == "`":
+                self._ticks += 1
+                return
+            if self._ticks:
+                ticks, self._ticks = self._ticks, 0
+                if ticks == self._open:
+                    out.append(self._span_text())
+                    self._mode, self._buf, self._line_start = "text", "", False
+                    self._step(char, out)
+                    return
+                self._buf += "`" * ticks
+            self._buf += char
+            if self._buf.endswith("\n\n"):
+                # A blank line ends a paragraph, so this was never a span.
+                out.append(self._buf)
+                self._mode, self._buf, self._line_start = "text", "", True
+        elif self._mode == "info":
+            if char == "`":
+                # A fence's info string holds no backtick: an inline span after all.
+                self._mode = "span"
+                self._step(char, out)
+            elif char == "\n":
+                self._mode, self._buf = "fence", ""  # the language tag is dropped
+            else:
+                self._buf += char
+        else:
+            if char != "\n":
+                self._buf += char
+                return
+            line, self._buf = self._buf, ""
+            if self._closes_fence(line):
+                self._mode, self._line_start = "text", True
+            else:
+                out.append(line + "\n")
+
+    def _span_text(self) -> str:
+        text = self._buf.replace("\n", " ")
+        # "`` `Ada` ``": the padding lets code start or end with a backtick.
+        if len(text) > 2 and text[0] == " " and text[-1] == " " and text.strip():
+            text = text[1:-1]
+        return text
+
+    def _closes_fence(self, line: str) -> bool:
+        mark = line.strip()
+        return len(mark) >= self._open and set(mark) == {"`"}
+
+
 class StreamVetter:
     """Vets a streamed answer, releasing text only after it has passed.
 
@@ -790,6 +890,7 @@ class StreamVetter:
         self._policy = policy
         self._released = ""
         self._pending = ""
+        self._code = _CodeDelimiters()
         self.verdict: AnswerVerdict | None = None
 
     @property
@@ -805,12 +906,8 @@ class StreamVetter:
         """Add model text. Returns the text now safe to send, possibly empty."""
         if self.blocked:
             return ""
-        # Backticks are how a model marks code ("`factorial(n)`"). The panel
-        # shows plain text, and contains_markup refuses a backtick, so a
-        # programming answer was withheld whole. Drop them, as **bold** is
-        # unwrapped: the code reads the same without them.
-        self._pending += delta.replace("`", "")
-        partial = vet_answer(self._released + self._pending, self._policy, final=False)
+        self._pending += self._code.feed(delta)
+        partial = self._vet(final=False)
         if not partial.ok:
             self.verdict = partial
             return ""
@@ -830,13 +927,22 @@ class StreamVetter:
         """
         if self.verdict is not None:
             return "", self.verdict
-        verdict = vet_answer(self._released + self._pending, self._policy, final=True)
+        self._pending += self._code.flush()
+        verdict = self._vet(final=True)
         if not verdict.ok:
             self.verdict = verdict
             return "", verdict
         remainder, self._pending = self._pending, ""
         self._released += remainder
         return remainder, verdict
+
+    def _vet(self, *, final: bool) -> AnswerVerdict:
+        # Models mark code with backticks, and contains_markup refuses one, so
+        # a programming answer was withheld whole. The delimiters are gone by
+        # now; the backticks left belong to the code and show as text. Every
+        # other rule, markup included, still applies.
+        text = (self._released + self._pending).replace("`", "")
+        return vet_answer(text, self._policy, final=final)
 
 
 # -- Follow-up prompts ----------------------------------------------------------------
