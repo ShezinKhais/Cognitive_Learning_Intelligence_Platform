@@ -85,11 +85,6 @@ async def set_final_label(db: AsyncSession, answer_id: str, label: str) -> bool:
     return result.rowcount > 0
 
 
-async def list_eval_answers(db: AsyncSession) -> list[EvalAnswer]:
-    rows = await db.scalars(select(EvalAnswer).order_by(EvalAnswer.answer_id))
-    return list(rows)
-
-
 async def save_eval_run(
     db: AsyncSession,
     *,

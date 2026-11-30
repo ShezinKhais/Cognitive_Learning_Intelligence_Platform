@@ -12,7 +12,7 @@ import { ProblemState } from '../components/ui/ProblemState'
 import { problemArt } from '../components/ui/problem'
 import SegmentedTabs from '../components/ui/SegmentedTabs'
 import { formatRelative, sinceVerb } from '../features/format/relativeTime'
-import { comprehensionText, comprehensionTone, needsReview, reviewError } from '../features/review/reviewDisplay'
+import { comprehensionText, comprehensionTone, needsReview } from '../features/review/reviewDisplay'
 import type { MissedQuestion, ReviewAnswer, ReviewPage, ReviewSession, ReviewSources, StudentReview } from '../features/review/reviewTypes'
 import { useReviewResource } from '../features/review/useReviewResource'
 
@@ -40,9 +40,7 @@ export function StudentReviewHistoryPage() {
           <StudentChatHistoryManager />
         </section>
         {error ? (
-          // The list has no one session to be missing, so a 404 here means
-          // the route itself is not on this server.
-          <LoadError message={status === 404 ? reviewError(501) : error} status={status === 404 ? 501 : status} retry={retry} />
+          <LoadError message={error} status={status} retry={retry} />
         ) : !data ? (
           <SkeletonRows label="Loading your past sessions" />
         ) : data.items.length === 0 ? (

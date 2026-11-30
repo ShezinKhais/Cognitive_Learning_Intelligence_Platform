@@ -59,6 +59,5 @@ test('errors explain authentication, authorization, pending integration and unav
   assert.match(reviewError(401), /Sign in/)
   assert.match(reviewError(403), /consent/)
   assert.match(reviewError(404), /may not have ended/)
-  assert.match(reviewError(501), /not available on this server/)
   assert.match(reviewError(500), /try again/)
 })

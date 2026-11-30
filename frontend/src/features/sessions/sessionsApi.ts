@@ -1,4 +1,4 @@
-import { ApiError, apiAuthenticatedGet, apiAuthenticatedRequest, type Page } from '../../api'
+import { apiAuthenticatedGet, apiAuthenticatedRequest, type Page } from '../../api'
 
 export type SessionStatus = 'prepared' | 'active' | 'ending' | 'ended' | 'cancelled'
 
@@ -99,16 +99,11 @@ export interface StudentSummary {
   action_items?: { kind: 'revisit_topic' | 'review_missed'; text: string; topic: string | null }[]
 }
 
-/** A student's own summary, or null while the route is not built yet (501). */
-export async function getStudentSummary(sessionId: string, studentId: string): Promise<StudentSummary | null> {
-  try {
-    return await apiAuthenticatedGet<StudentSummary>(
-      `${session(sessionId)}/summary/${encodeURIComponent(studentId)}`,
-    )
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 501) return null
-    throw error
-  }
+/** A student's own summary of one session. */
+export function getStudentSummary(sessionId: string, studentId: string): Promise<StudentSummary> {
+  return apiAuthenticatedGet<StudentSummary>(
+    `${session(sessionId)}/summary/${encodeURIComponent(studentId)}`,
+  )
 }
 
 export interface SessionChanges {
