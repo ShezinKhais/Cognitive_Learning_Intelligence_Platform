@@ -135,37 +135,82 @@ async def test_the_catalog_is_searched_only_for_a_guid() -> None:
 BASE = "https://clip.example"
 
 
-def _clip_tab(tab_id: str | None) -> dict:
-    tab: dict = {"teamsApp": {"id": "catalog-1"}}
+def _clip_tab(tab_id: str | None, app: str | None = "catalog-1") -> dict:
+    tab: dict = {
+        "configuration": {"entityId": "clip.meeting", "contentUrl": f"{BASE}/teams/meeting"}
+    }
+    if app is not None:
+        tab["teamsApp"] = {"id": app}
     if tab_id is not None:
         tab["id"] = tab_id
     return tab
 
 
-async def test_a_meeting_keeps_one_clip_tab() -> None:
-    deleted: list[str] = []
+def _tabs_graph(listed: list[dict], deleted: list[str], current: dict | None = None):  # noqa: ANN202
+    """Graph's tab endpoints: the list, one tab on its own, and delete."""
+    by_id = {tab["id"]: tab for tab in listed if "id" in tab}
 
     def answer(request: httpx.Request) -> httpx.Response:
+        tail = request.url.path.rsplit("/", 1)[-1]
         if request.method == "DELETE":
-            deleted.append(request.url.path.rsplit("/", 1)[-1])
+            deleted.append(tail)
             return httpx.Response(204)
-        return httpx.Response(
-            200,
-            json={
-                "value": [
-                    _clip_tab("tab-1"),
-                    {"id": "other", "teamsApp": {"id": "someone-else"}},
-                    _clip_tab("tab-2"),
-                    _clip_tab(None),
-                ]
-            },
-        )
+        if tail == "tabs":
+            return httpx.Response(200, json={"value": listed})
+        return httpx.Response(200, json=(current or by_id)[tail])
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+    return httpx.MockTransport(answer)
+
+
+async def test_a_meeting_keeps_one_clip_tab() -> None:
+    deleted: list[str] = []
+    listed = [
+        _clip_tab("tab-1"),
+        {"id": "other", "teamsApp": {"id": "someone-else"}},
+        _clip_tab("tab-2"),
+        _clip_tab(None),
+    ]
+    async with httpx.AsyncClient(transport=_tabs_graph(listed, deleted)) as client:
         assert await Graph(client, "token").dedupe_tabs(_thread(), "catalog-1", BASE)
     # The second C.L.I.P tab goes; the first, other apps' tabs, and a tab
     # Graph gave no id for stay.
     assert deleted == ["tab-2"]
+
+
+async def test_every_sweep_keeps_the_same_tab_whatever_order_graph_lists_them_in() -> None:
+    tabs = [_clip_tab("tab-b"), _clip_tab("tab-a"), _clip_tab("tab-c")]
+    kept = set()
+    for listed in (tabs, tabs[::-1], tabs[1:] + tabs[:1]):
+        deleted: list[str] = []
+        async with httpx.AsyncClient(transport=_tabs_graph(listed, deleted)) as client:
+            assert await Graph(client, "token").dedupe_tabs(_thread(), "catalog-1", BASE)
+        assert sorted(deleted) == ["tab-b", "tab-c"]
+        kept |= {"tab-a", "tab-b", "tab-c"} - set(deleted)
+    # Two sweeps seeing the tabs in opposite orders could otherwise each
+    # remove the tab the other kept.
+    assert kept == {"tab-a"}
+
+
+async def test_a_tab_graph_lists_without_its_app_is_never_removed() -> None:
+    deleted: list[str] = []
+    # tab-0 sorts first but its app is unconfirmed, so the confirmed tab-5 is
+    # kept, and tab-0 is not removed either.
+    listed = [_clip_tab("tab-0", app=None), _clip_tab("tab-7"), _clip_tab("tab-5")]
+    async with httpx.AsyncClient(transport=_tabs_graph(listed, deleted)) as client:
+        assert await Graph(client, "token").dedupe_tabs(_thread(), "catalog-1", BASE)
+    assert deleted == ["tab-7"]
+
+
+async def test_a_tab_is_fetched_again_and_left_if_it_is_no_longer_clips() -> None:
+    deleted: list[str] = []
+    listed = [_clip_tab("tab-1"), _clip_tab("tab-2")]
+    changed = _clip_tab("tab-2")
+    changed["configuration"]["entityId"] = "clip.personal"
+    async with httpx.AsyncClient(
+        transport=_tabs_graph(listed, deleted, current={"tab-2": changed})
+    ) as client:
+        assert await Graph(client, "token").dedupe_tabs(_thread(), "catalog-1", BASE)
+    assert deleted == []
 
 
 async def test_the_only_clip_tab_is_never_removed_and_none_is_added_twice() -> None:
@@ -391,6 +436,71 @@ async def test_clip_removed_from_a_meeting_by_hand_stays_removed(lecturer) -> No
     assert graph.installed == [] and graph.tabs == []
     assert len(graph.notices) == 1
     assert graph.deduped == [thread]
+
+
+async def _overlap_of_two_sweeps(lecturer, graph) -> int:  # noqa: ANN001
+    """How many duplicate-tab cleanups of one meeting ran at once."""
+    running = 0
+    peak = 0
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def hold(thread, catalog, base):  # noqa: ANN001, ANN202
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        entered.set()
+        await release.wait()
+        running -= 1
+        return True
+
+    graph.dedupe_tabs = hold
+    settings, factory = lecturer["settings"], lecturer["factory"]
+    first = asyncio.create_task(MeetingWatch().sweep(settings, graph, None, factory))
+    second = asyncio.create_task(MeetingWatch().sweep(settings, graph, None, factory))
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        await asyncio.sleep(0.3)  # time for the other sweep to reach its cleanup
+    finally:
+        release.set()
+        await asyncio.wait_for(asyncio.gather(first, second), timeout=5)
+    return peak
+
+
+async def test_duplicate_tabs_of_a_pinned_meeting_are_cleaned_by_one_sweep_at_a_time(
+    lecturer,
+) -> None:
+    thread = _thread()
+    async with lecturer["factory"]() as seed:
+        seed.add(
+            TeamsAutoJoin(
+                chat_thread=thread,
+                tenant_id=lecturer["settings"].tenant_id,
+                tab_pinned=True,
+                notice_owed=False,
+            )
+        )
+        await seed.commit()
+    graph = _Graph({lecturer["aad"]: [_class(lecturer, thread)]})
+    assert await _overlap_of_two_sweeps(lecturer, graph) == 1
+
+
+async def test_duplicate_tabs_of_a_meeting_added_by_hand_are_cleaned_one_at_a_time(
+    lecturer,
+) -> None:
+    thread = _thread()
+    async with lecturer["factory"]() as seed:
+        seed.add(
+            TeamsMeetingReference(
+                meeting_id=meeting_id_for_thread(thread),
+                service_url="https://smba.trafficmanager.net/emea/",
+                conversation_id=thread,
+                tenant_id=lecturer["settings"].tenant_id,
+            )
+        )
+        await seed.commit()
+    graph = _Graph({lecturer["aad"]: [_class(lecturer, thread)]})
+    assert await _overlap_of_two_sweeps(lecturer, graph) == 1
 
 
 @pytest.mark.parametrize("existing_page", [None, 1, 2])
