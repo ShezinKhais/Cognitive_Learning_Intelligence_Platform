@@ -36,12 +36,12 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -62,12 +62,24 @@ from app.services.question_interaction import KINDS
 from app.services.retrieval import RetrievedChunk
 from app.services.source_labels import source_label
 from app.services.student_review import RevisionItem
-from app.services.tutor_guardrails import EarlierTurn, OpenQuestion, TutorPrompt, guarded_chat
+from app.services.tutor_guardrails import (
+    RETRIEVAL_MAX_DISTANCE,
+    EarlierTurn,
+    OpenQuestion,
+    TutorPrompt,
+    guarded_chat,
+    names_no_topic,
+)
 
 log = logging.getLogger("clip.tutor")
 
 # How many of a session's excerpts an overview question picks its spread from.
 OVERVIEW_SCAN_LIMIT = 20000
+_SEARCH_STOP = frozenset(
+    "about are can class could does explain from have help how lecture more please "
+    "question should something tell that the their them there these they this "
+    "understand was were what when where which who why will with would you your".split()
+)
 
 NDJSON = "application/x-ndjson"
 RATE_WINDOW_SECONDS = 60.0
@@ -170,17 +182,37 @@ class DiscussionSource:
     origin: str = "lecturer"
 
 
+_LIVE_CATCH_UP = re.compile(
+    r"\b(?:what(?:'s| is| was| did)? (?:i |we |the lecturer |the professor )?"
+    r"(?:going on|happening|miss(?:ed)?|say|said|cover(?:ed)?|discuss(?:ed)?|happen(?:ed)?)"
+    r"|catch me up|what have we (?:covered|discussed)|recap (?:this |the )?"
+    r"(?:class|lecture|discussion)|summari[sz]e (?:this |the )?(?:live )?"
+    r"(?:discussion|lecture so far|class so far))\b",
+    re.IGNORECASE,
+)
+
+
+def wants_catch_up(question: str, earlier: Sequence[EarlierTurn] = ()) -> bool:
+    if _LIVE_CATCH_UP.search(question.replace("’", "'")):
+        return True
+    return bool(
+        earlier and names_no_topic(question) and wants_catch_up(earlier[-1].question)
+    )
+
+
+async def with_live_catch_up(db: AsyncSession, context: ChatContext) -> ChatContext:
+    return await with_discussion(db, context, datetime.now(UTC) - timedelta(minutes=20), None)
+
+
 async def with_discussion(
     db: AsyncSession, context: ChatContext, since: datetime | None, until: datetime | None
 ) -> ChatContext:
-    notes = await notes_for(db, context.session_id)
+    notes = await notes_for(db, context.session_id, since=since, until=until)
     return replace(
         context,
         discussion=tuple(
             DiscussionSource(note.note_id, note.occurred_at, note.text, note.origin)
             for note in notes
-            if (since is None or note.occurred_at >= since)
-            and (until is None or note.occurred_at <= until)
         ),
     )
 
@@ -192,7 +224,7 @@ def discussion_chunks(
     if limit <= 0 or not notes:
         return []
 
-    recap = bool(
+    recap = wants_catch_up(question) or bool(
         re.search(
             r"\b(miss(?:ed)?|catch.?up|summari[sz]e|recap|"
             r"discuss(?:ed)?|covered|happened|say|said|repeat)\b",
@@ -671,6 +703,7 @@ class TutorExchange:
             earlier=earlier,
             overview=self._overview if self._context.discussion is None else None,
             converse=self._context.discussion is None,
+            converse_on_unsupported=self._context.discussion is None,
         )
         if revision is not None:
             events = revision_events(request_id, revision)
@@ -698,26 +731,47 @@ class TutorExchange:
             )
         if not self._context.materials:
             return []
-        vectors = await self._gateway.embed(
-            [question], purpose="tutor_retrieval", priority=Priority.LIVE
-        )
-        distance = RagChunk.embedding_vector.cosine_distance(vectors[0])
-        statement = (
-            select(RagChunk, distance.label("distance"))
-            .where(
-                RagChunk.source_material_id.in_(self._context.materials),
-                RagChunk.embedding_vector.isnot(None),
-                # Vectors from two models cannot be compared, so excerpts
-                # embedded by another model are left out, not ranked.
-                RagChunk.embedding_model == self._settings.embedding_model,
+        materials = RagChunk.source_material_id.in_(self._context.materials)
+        limit = self._settings.chat_retrieved_chunks
+        rows = []
+        try:
+            vectors = await self._gateway.embed(
+                [question], purpose="tutor_retrieval", priority=Priority.LIVE
             )
-            .order_by(distance)
-            .limit(self._settings.chat_retrieved_chunks)
-        )
-        # Its own session, held only for the search. The request's has gone
-        # by now, and none is held while the model writes.
-        async with self._sessions()() as db:
-            rows = (await db.execute(statement)).all()
+            distance = RagChunk.embedding_vector.cosine_distance(vectors[0])
+            statement = (
+                select(RagChunk, distance.label("distance"))
+                .where(
+                    materials,
+                    RagChunk.embedding_vector.isnot(None),
+                    RagChunk.embedding_model == self._settings.embedding_model,
+                )
+                .order_by(distance)
+                .limit(limit)
+            )
+            async with self._sessions()() as db:
+                rows = (await db.execute(statement)).all()
+        except Exception as exc:
+            log.warning("Tutor semantic retrieval unavailable: %s", type(exc).__name__)
+        if not any(
+            row.distance is not None and row.distance <= RETRIEVAL_MAX_DISTANCE for row in rows
+        ):
+            words = list(dict.fromkeys(
+                word for word in re.findall(r"[^\W_]+", question.casefold())
+                if len(word) >= 3 and word not in _SEARCH_STOP
+            ))[:12]
+            if words:
+                language = literal_column("'simple'")
+                index = func.to_tsvector(language, RagChunk.chunk_text)
+                query = func.to_tsquery(language, " | ".join(f"'{word}'" for word in words))
+                statement = (
+                    select(RagChunk, literal_column("0.0").label("distance"))
+                    .where(materials, index.op("@@")(query))
+                    .order_by(func.ts_rank(index, query).desc(), RagChunk.chunk_id)
+                    .limit(limit)
+                )
+                async with self._sessions()() as db:
+                    rows = (await db.execute(statement)).all()
         found = []
         for row in rows:
             chunk = row.RagChunk
@@ -739,17 +793,12 @@ class TutorExchange:
         my understanding"), which names nothing a search could match."""
         if not self._context.materials:
             return []
-        # The same excerpts a search could reach: embedded, by this model.
-        reachable = (
-            RagChunk.source_material_id.in_(self._context.materials),
-            RagChunk.embedding_vector.isnot(None),
-            RagChunk.embedding_model == self._settings.embedding_model,
-        )
+        reachable = RagChunk.source_material_id.in_(self._context.materials)
         # Only the ids are scanned, so the spread is chosen without loading
         # every excerpt's text and vector to keep a handful of them.
         listing = (
             select(RagChunk.chunk_id)
-            .where(*reachable)
+            .where(reachable)
             .order_by(RagChunk.source_material_id, RagChunk.chunk_index)
             .limit(OVERVIEW_SCAN_LIMIT)
         )

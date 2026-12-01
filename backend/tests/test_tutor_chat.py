@@ -1177,3 +1177,18 @@ async def test_checkpoint_review_uses_recorded_wrong_answer_and_source(monkeypat
     )
     assert waiting is not None and not waiting.items
     db.execute.assert_not_awaited()
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("What did I miss in the lecture?", True),
+        ("What's going on in the lecture?", True),
+        ("What have we covered so far?", True),
+        ("What was wrong with my answer?", False),
+        ("What is a base case in this lecture?", False),
+    ],
+)
+def test_main_tutor_detects_live_catch_up(question: str, expected: bool) -> None:
+    from app.services.tutor_chat import wants_catch_up
+
+    assert wants_catch_up(question) is expected

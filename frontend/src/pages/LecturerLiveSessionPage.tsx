@@ -11,6 +11,7 @@ import { ApiError } from '../api'
 import { buttonStyles } from '../components/ui/button'
 import { PageHeader, Panel, Tag } from '../components/ui/primitives'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
+import LiveTranscriptionControls from '../features/discussion/LiveTranscriptionControls'
 import LiveResults from '../features/live/LiveResults'
 import LiveStatusBar from '../features/live/LiveStatusBar'
 import LessonQuestionPlan from '../features/live/LessonQuestionPlan'
@@ -851,6 +852,10 @@ export default function LecturerLiveSessionPage() {
               session={details}
               onChange={setDetails}
             />
+          )}
+
+          {sessionId && (sessionState?.status === 'prepared' || sessionState?.status === 'active') && (
+            <LiveTranscriptionControls key={sessionId} sessionId={sessionId} />
           )}
 
           <LecturerAttentionPanel

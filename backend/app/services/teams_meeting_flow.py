@@ -64,7 +64,7 @@ from app.services.teams_notifications import (
     class_setup_url,
     connector_url,
     notifications,
-    targeted_popup,
+    send_lecturer_activity,
 )
 from app.services.teams_presence import EVERYONE_LEFT, LECTURER_LEFT, end_class, presence
 
@@ -84,7 +84,6 @@ OFFER_MEMORY_SECONDS = 600
 # The most members one participant event is read for.
 MAX_EVENT_MEMBERS = 100
 # How long the organiser's "Is this a class?" pop-up may wait to be sent.
-ASK_SEND_SECONDS = 30
 ASK_TITLE = "Is this a class? Set it up in C.L.I.P"
 
 
@@ -328,27 +327,6 @@ async def meeting_started_unlinked(
         log.warning("meeting %s start was not offered: %s", meeting_id, type(exc).__name__)
 
 
-async def post_popup(
-    settings: Settings, service_url: str, meeting_id: str, recipient: str, title: str, url: str
-) -> None:
-    """Open url in a pop-up over the meeting for one member only."""
-    base = connector_url(service_url)
-    async with httpx.AsyncClient(timeout=4, follow_redirects=False) as client:
-        token = await notifications.access_token(client, settings)
-        await targeted_popup(
-            client,
-            base,
-            {"Authorization": f"Bearer {token}"},
-            meeting_id,
-            {recipient},
-            title=title,
-            url=url,
-            closes_at=time.time() + ASK_SEND_SECONDS,
-            width=480,
-            height=560,
-        )
-
-
 async def ask_organiser(
     db: AsyncSession,
     activity: TeamsActivity,
@@ -357,7 +335,7 @@ async def ask_organiser(
     settings: Settings,
     *,
     fetch=None,
-    popup=None,
+    notify=None,
 ) -> None:
     """Ask the organiser, as they join a meeting with nothing linked, whether
     it is a class. Only them, and once."""
@@ -369,8 +347,7 @@ async def ask_organiser(
             )
             flow.remember_organiser(meeting_id, *known)
         organiser, title = known
-        teams_id = next((tid for tid, aad in people if aad == organiser), None)
-        if organiser is None or teams_id is None:
+        if organiser is None or not any(aad == organiser for _, aad in people):
             return
         principal = await _staff_for(db, organiser, meeting_id, settings)
         if principal is None:
@@ -378,13 +355,18 @@ async def ask_organiser(
         courses = await my_courses(db, principal)
         if not courses or course_in_title(title, [course.code for course in courses]):
             return
+        conversation = _conversation(activity)
+        if conversation is None:
+            reference = await db.get(TeamsMeetingReference, meeting_id)
+            if reference is None or reference.tenant_id != settings.tenant_id:
+                return
+            conversation = reference.conversation_id
         if not flow.first_offer(f"ask:{meeting_id}"):
             return
-        await (popup or post_popup)(
+        await (notify or send_lecturer_activity)(
             settings,
-            activity.service_url,
-            meeting_id,
-            teams_id,
+            conversation,
+            organiser,
             ASK_TITLE,
             class_setup_url(settings.teams_app_base_url, meeting_id),
         )
@@ -507,7 +489,7 @@ async def participants_changed(
     settings: Settings,
     *,
     fetch=None,
-    popup=None,
+    notify=None,
 ) -> None:
     """Keep a join or leave, open C.L.I.P for whoever joins a running class,
     and ask the organiser joining a meeting with no class whether it is one."""
@@ -536,7 +518,7 @@ async def participants_changed(
     if session_id is None:
         if kind == "participant_joined":
             await ask_organiser(
-                db, activity, meeting_id, people, settings, fetch=fetch, popup=popup
+                db, activity, meeting_id, people, settings, fetch=fetch, notify=notify
             )
         return
     event_id = (activity.model_extra or {}).get("id")

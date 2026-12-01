@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
   "manifestVersion": "1.17",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "id": "${{TEAMS_APP_ID}}",
   "developer": {
     "name": "CSIT321 Team 4, UOWD",
@@ -72,6 +72,16 @@
     "resource": "api://${{BASE_DOMAIN}}/${{BOT_ID}}"
   },
 
+  "activities": {
+    "activityTypes": [
+      {
+        "type": "clipClassUpdate",
+        "description": "C.L.I.P lecturer class updates",
+        "templateText": "{actor} posted a class update"
+      }
+    ]
+  },
+
   "authorization": {
     "permissions": {
       "resourceSpecific": [
@@ -85,6 +95,10 @@
         },
         {
           "name": "OnlineMeetingNotification.Send.Chat",
+          "type": "Application"
+        },
+        {
+          "name": "TeamsActivity.Send.Chat",
           "type": "Application"
         },
         {

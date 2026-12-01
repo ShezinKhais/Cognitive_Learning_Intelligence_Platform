@@ -84,3 +84,17 @@ export function deliverQuestion(
     },
   )
 }
+
+export function getQueuedQuestion(sessionId: string, signal?: AbortSignal) {
+  return apiAuthenticatedRequest<{ question_id: string | null }>(
+    `/sessions/${encodeURIComponent(sessionId)}/question-queue`, { signal },
+  )
+}
+
+export function saveQueuedQuestion(sessionId: string, questionId: string | null) {
+  return apiAuthenticatedRequest<{ question_id: string | null }>(
+    `/sessions/${encodeURIComponent(sessionId)}/question-queue`,
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question_id: questionId }) },
+  )
+}

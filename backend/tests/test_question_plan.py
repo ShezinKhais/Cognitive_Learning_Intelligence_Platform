@@ -325,3 +325,19 @@ async def test_refiled_material_cannot_escape_the_selected_course_boundary(lesso
             await db.flush()
             await db.execute(delete(Course).where(Course.id == foreign_id))
             await db.commit()
+
+async def test_active_session_queue_can_be_reopened_replaced_and_cleared(lesson):
+    client, factory, _, _, question, (sid, _) = lesson
+    queue = f"/api/v1/sessions/{sid}/question-queue"
+    assert client.put(queue, json={"question_id": str(question)}).status_code == 409
+    async with factory() as db:
+        session = await db.get(Session, sid)
+        session.status = "active"
+        await db.commit()
+    assert client.put(queue, json={"question_id": str(uuid4())}).status_code == 404
+    assert client.put(queue, json={"question_id": str(question)}).json() == {
+        "question_id": str(question)
+    }
+    assert client.get(queue).json() == {"question_id": str(question)}
+    assert client.put(queue, json={"question_id": None}).json() == {"question_id": None}
+    assert client.get(queue).json() == {"question_id": None}

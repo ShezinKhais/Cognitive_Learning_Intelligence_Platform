@@ -501,6 +501,7 @@ setAlerts((current) => {
     let tokenRenewed = false
 
     function connect() {
+      retryTimer = undefined
       if (stopped) {
         return
       }
@@ -830,10 +831,21 @@ setAlerts((current) => {
       )
     }
 
+    function resumeConnection() {
+      if (stopped || document.hidden || retryTimer === undefined) return
+      window.clearTimeout(retryTimer)
+      retryTimer = undefined
+      connect()
+    }
+
+    document.addEventListener('visibilitychange', resumeConnection)
+    window.addEventListener('online', resumeConnection)
     connect()
 
     return () => {
       stopped = true
+      document.removeEventListener('visibilitychange', resumeConnection)
+      window.removeEventListener('online', resumeConnection)
 
       if (
         retryTimer !== undefined

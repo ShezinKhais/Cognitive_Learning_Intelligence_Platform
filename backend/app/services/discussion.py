@@ -41,15 +41,21 @@ async def accessible_session(
     return row
 
 
-async def notes_for(db: AsyncSession, session_id: UUID) -> list[DiscussionNote]:
-    return list(
-        await db.scalars(
-            select(DiscussionNote)
-            .where(DiscussionNote.session_id == session_id)
-            .order_by(DiscussionNote.occurred_at, DiscussionNote.note_id)
-            .limit(MAX_NOTES)
-        )
-    )
+async def notes_for(
+    db: AsyncSession,
+    session_id: UUID,
+    *,
+    since: datetime | None = None,
+    until: datetime | None = None,
+) -> list[DiscussionNote]:
+    query = select(DiscussionNote).where(DiscussionNote.session_id == session_id)
+    if since is not None:
+        query = query.where(DiscussionNote.occurred_at >= since)
+    if until is not None:
+        query = query.where(DiscussionNote.occurred_at <= until)
+    return list(await db.scalars(
+        query.order_by(DiscussionNote.occurred_at, DiscussionNote.note_id).limit(MAX_NOTES)
+    ))
 
 
 async def save(

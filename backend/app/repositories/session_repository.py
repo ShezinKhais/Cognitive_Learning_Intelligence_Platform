@@ -169,6 +169,10 @@ class SessionRepository:
         )
         return list(result.scalars().all())
 
+    async def can_deliver(self, live: Session, question_id: uuid.UUID) -> bool:
+        statement = self._deliverable(live).where(Question.question_id == question_id)
+        return (await self.session.execute(statement)).scalar_one_or_none() is not None
+
     async def list_deliverable(
         self,
         live: Session,

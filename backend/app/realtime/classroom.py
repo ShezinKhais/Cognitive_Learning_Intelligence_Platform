@@ -847,6 +847,8 @@ class Classroom:
             )
             if question is None:
                 return None
+            if question.question_id == getattr(row, "queued_question_id", None):
+                row.queued_question_id = None
             window = self._question_window(row.session_id, question)
             closes_at = now + window
             window_seconds = int(window.total_seconds())
@@ -1003,6 +1005,18 @@ class Classroom:
             row = await SessionRepository(db).get(live.session_id, for_update=True)
             if row is None or row.status != SessionStatus.ACTIVE.value:
                 return False
+            queued = getattr(row, "queued_question_id", None)
+            if queued is not None:
+                delivered = await self.deliver(db, row, queued)
+                if delivered is not None:
+                    return True
+                # Keep a ready question queued if another session holds its lock
+                # momentarily. A withdrawn question must not block the schedule.
+                if await SessionRepository(db).can_deliver(row, queued):
+                    live.countdown.start(self._next_wait_for(live))
+                    return True
+                row.queued_question_id = None
+                await db.flush()
             if getattr(row, "question_selection_enabled", False):
                 from app.services.lecture_checkpoint_selection import choose_recent_question
 
@@ -1014,6 +1028,8 @@ class Classroom:
                 )
             else:
                 delivered = await self.deliver(db, row)
+            if queued is not None and delivered is None:
+                await db.commit()
         if delivered is None:
             log.info("No static question available for session %s", live.session_id)
             if live.open is None and live.countdown.due is None:

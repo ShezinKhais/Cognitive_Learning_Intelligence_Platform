@@ -159,15 +159,14 @@ linked class (`backend/app/services/teams_meeting_flow.py` and
   they missed), and so does everyone in the meeting chat when the
   class starts. Joins and leaves are kept as roster events, by Teams identity
   only.
-- **Lecturer updates.** Pop-ups only the lecturer sees: an alert, how many
-  answered a checkpoint (and, for multiple choice, how many were right and the
-  most common wrong answer), engagement low across the class, and a summary when
-  the class ends (who came, the share of answers given, the hardest topic). Counts and
-  course content only, never a name, at most one a minute (engagement every
-  five), and **Mute** on the update page (`/lecturer/teams/update`) stops them
-  for the rest of the class.
-- **Students.** A checkpoint arrives as a pop-up over the meeting
-  (480 by 520 pixels), never as a tab: it shows the question only, the student
+- **Lecturer updates.** Alerts, closed checkpoint results, engagement trends and the
+  end-of-class summary appear in **Class notifications**. An entry in the lecturer’s
+  Teams Activity feed opens the details on selection. The feed preview avoids student
+  details. The updated app package requests the chat-scoped `TeamsActivity.Send.Chat`
+  permission. Upload the new package and approve the permission in the meeting chat
+  where required. The side panel still shows class updates if the tenant declines it.
+- **Students.** A checkpoint arrives in the visible side panel. Otherwise, it can
+  open a pop-up over the meeting (480 by 520 pixels): it shows the question only, the student
   answers in it, and **Back to the lecture** closes it. The meeting stays on
   screen throughout. If the tenant has not granted the meeting notification
   permission, the meeting chat gets a card instead, and its **Answer now**
@@ -180,17 +179,15 @@ linked class (`backend/app/services/teams_meeting_flow.py` and
   update page shows how many of the course's students have opened C.L.I.P in
   Teams, since only they get checkpoint pop-ups.
 
-Participant events need the bot subscribed to them: in the Developer Portal,
-the bot's **Meeting event subscriptions**, tick **Participant join** and
-**Participant leave** beside meeting start and end. The manifest is unchanged:
-its permissions already cover all of this.
+For participant events, enable **Participant join** and **Participant leave** in the
+bot’s **Meeting event subscriptions** in Developer Portal.
 
 ## C.L.I.P in every lecturer's meeting
 
 Without anything set up, a lecturer adds C.L.I.P to each meeting from Apps.
 After that nothing else is needed: the bot knows the meeting from its chat,
-the organiser joining a meeting with no class gets a pop-up asking whether
-it is one, and the meeting's link can still be pasted on the website. A
+the organiser joining a meeting with no class can get a Teams Activity entry
+asking whether it is one, and the meeting's link can still be pasted on the website. A
 short invitation link (`teams.microsoft.com/meet/<number>`) is resolved by
 Microsoft Graph for the signed-in meeting organiser. The app uses the meeting
 number and discards the passcode. Short links require `OnlineMeetings.Read.All`

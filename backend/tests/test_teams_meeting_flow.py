@@ -349,6 +349,7 @@ def _joined(
             "id": event_id,
             "serviceUrl": SERVICE_URL,
             "channelId": "msteams",
+            "conversation": {"id": "19:meeting_test@thread.v2"},
             "channelData": {"meeting": {"id": meeting}},
             "value": {
                 "members": [
@@ -703,9 +704,9 @@ async def test_a_meeting_without_clip_is_refused_with_what_to_do(world) -> None:
 # -- the organiser joining a meeting with no class ------------------------------------
 
 
-async def _joins(world, teams: _Teams, popups: list, *members: tuple[str, str]) -> None:  # noqa: ANN001
-    async def popup(settings, service_url, meeting_id, recipient, title, url):  # noqa: ANN001, ANN202
-        popups.append((meeting_id, recipient, title, url))
+async def _joins(world, teams: _Teams, notifications: list, *members: tuple[str, str]) -> None:  # noqa: ANN001
+    async def notify(settings, conversation, recipient, title, url):  # noqa: ANN001, ANN202
+        notifications.append((conversation, recipient, title, url))
 
     async with world["factory"]() as db:
         await participants_changed(
@@ -713,7 +714,7 @@ async def _joins(world, teams: _Teams, popups: list, *members: tuple[str, str]) 
             _joined(world["meeting"], uuid4().hex, *members),
             world["settings"],
             fetch=teams.fetch,
-            popup=popup,
+            notify=notify,
         )
 
 
@@ -722,13 +723,13 @@ async def test_the_organiser_joining_a_meeting_with_no_class_is_asked_once(world
         update={"teams_app_base_url": "https://clip.example"}
     )
     teams = _Teams(world["organiser"], "Weekly catch-up")
-    popups: list = []
-    await _joins(world, teams, popups, ("29:s", "aad-student"))
-    assert popups == []
-    await _joins(world, teams, popups, ("29:l", world["organiser"]))
-    await _joins(world, teams, popups, ("29:l", world["organiser"]))
-    [(meeting_id, recipient, title, url)] = popups
-    assert (meeting_id, recipient) == (world["meeting"], "29:l")
+    notifications: list = []
+    await _joins(world, teams, notifications, ("29:s", "aad-student"))
+    assert notifications == []
+    await _joins(world, teams, notifications, ("29:l", world["organiser"]))
+    await _joins(world, teams, notifications, ("29:l", world["organiser"]))
+    [(conversation, recipient, title, url)] = notifications
+    assert (conversation, recipient) == ("19:meeting_test@thread.v2", world["organiser"])
     assert "class" in title
     assert url.startswith("https://clip.example/lecturer/teams/meeting?")
     assert "view=dialog" in url and "meetingId=" in url
@@ -740,6 +741,6 @@ async def test_a_meeting_titled_with_a_course_needs_no_question(world) -> None:
         update={"teams_app_base_url": "https://clip.example"}
     )
     teams = _Teams(world["organiser"], f"{world['code']} Week 5")
-    popups: list = []
-    await _joins(world, teams, popups, ("29:l", world["organiser"]))
-    assert popups == []
+    notifications: list = []
+    await _joins(world, teams, notifications, ("29:l", world["organiser"]))
+    assert notifications == []

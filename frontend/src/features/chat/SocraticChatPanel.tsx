@@ -89,12 +89,12 @@ export function SocraticChatPanel({
               {discussion ? 'Ask about the discussion' : 'Socratic learning assistant'}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {discussion ? 'Catch up from published, timestamped meeting notes' : 'Explains your lecturer’s material and checks your understanding'}
+              {discussion ? 'Catch up from published, timestamped meeting notes' : 'Lecture material, live catch-up and guided study'}
             </p>
           </div>
         </div>
         <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
-          Ask about the lecture or about studying. Replies cite lecture sources. A full checkpoint explanation becomes available after the response window closes.
+          Ask about the material, or ask what you missed for a transcript-based recap. General study guidance is labelled. Checkpoint explanations become available after the response window closes.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
@@ -125,6 +125,11 @@ export function SocraticChatPanel({
           </p>
         )}
         {historyOpen && <StudentChatHistoryManager />}
+        {liveCheckpointReview && <button type="button"
+          className="mt-3 mr-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+          disabled={active} onClick={() => void submit('What did I miss in the lecture?')}>
+          Catch me up on the lecture
+        </button>}
         {liveCheckpointReview && (
           <button
             type="button"
@@ -161,6 +166,7 @@ export function SocraticChatPanel({
             <Exchange
               key={exchange.id}
               exchange={exchange}
+              discussion={discussion}
               onFollowUp={askFollowUp}
               disabled={active}
             />
@@ -259,10 +265,12 @@ function ChatWelcome({ onSelect, discussion }: { onSelect: (prompt: string) => v
 
 function Exchange({
   exchange,
+  discussion,
   onFollowUp,
   disabled,
 }: {
   exchange: ChatExchange
+  discussion: boolean
   onFollowUp: (prompt: string) => void
   disabled: boolean
 }) {
@@ -275,7 +283,7 @@ function Exchange({
         {exchange.answer ? (
           <AnswerText exchange={exchange} />
         ) : exchange.phase === 'streaming' ? (
-          <p className="text-muted-foreground">Thinking through the lecture material…</p>
+          <p className="text-muted-foreground">Finding the best source…</p>
         ) : null}
 
         {exchange.phase === 'cancelled' && (
@@ -321,7 +329,7 @@ function Exchange({
                       {citation.number && <span className="mr-1.5 text-muted-foreground">[{citation.number}]</span>}
                       {citation.material_title} · {location}
                     </p>
-                    {citation.source_note_id && <a className="text-xs underline" href={`#discussion-${citation.source_note_id}`}>Read full discussion note</a>}
+                    {discussion && citation.source_note_id && <a className="text-xs underline" href={`#discussion-${citation.source_note_id}`}>Read full discussion note</a>}
                     {citation.source_session_id && (
                       <Link className="text-xs underline" to={`/student/reviews/${citation.source_session_id}`}>
                         Open lesson review

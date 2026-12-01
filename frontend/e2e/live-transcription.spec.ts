@@ -169,3 +169,24 @@ test('an already-hidden page cannot request a microphone', async ({ page }) => {
   await expect(button).toBeVisible()
   expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
 })
+
+test('confirmation before class arms transcription without opening the microphone early', async ({ page }) => {
+  let running = false
+  let active = false
+  await page.route('**/live-transcription**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/start')) active = true
+    if (path.endsWith('/stop')) active = false
+    return route.fulfill({ json: { configured: true, running: active, session_running: running,
+      capture_id: active ? captureId : null, language: 'en' } })
+  })
+  await page.reload()
+  await expect(page.getByText('Confirm before the class starts', { exact: false })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'I confirm participants have been informed', exact: false }).check()
+  await expect(page.getByText('Ready to start when the class goes live.')).toBeVisible()
+  expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
+  running = true
+  await expect(page.getByText('Microphone live — processing 10-second chunks', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Stop live transcription' }).click()
+  await allStopped(page)
+})

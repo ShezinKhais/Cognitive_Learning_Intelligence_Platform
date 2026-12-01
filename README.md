@@ -277,7 +277,9 @@ See [docs/governance.md](docs/governance.md).
   they are in
 - Classes resume where they left off after a dropped connection
 - Free-text answers marked against the question's key points, in the background
-- Socratic chatbot that gives hints rather than answers, with the slides it used
+- Socratic tutor that searches the lecturer’s material first and labels general Ollama
+  guidance when the material does not cover the topic. Students can ask what they missed
+  during class to get a recap from the shared transcript and minutes.
 - Private completed tutor exchanges are saved to the student account for up to the configured
   retention period (at most 90 days), capped at 500 exchanges. Students can delete them from
   My data, including after withdrawing terms consent.
@@ -297,7 +299,8 @@ See [docs/governance.md](docs/governance.md).
 - Upload lecture material and follow its processing live; rename, re-file or delete it
 - Review generated questions: approve, edit, regenerate or reject, singly or in bulk
 - Create, start, pause, resume and end sessions, from the dashboard or from Teams
-- Send a question manually at any point
+- Send a question manually or queue it for the next automatic checkpoint from the Teams side panel
+- Open private class updates from Teams Activity or the side panel when ready
 - Live view of who is present, who answered and how the class is doing
 - Class comprehension alerts with the reason for each
 - Link a session to a Teams meeting so the meeting starts and ends it
