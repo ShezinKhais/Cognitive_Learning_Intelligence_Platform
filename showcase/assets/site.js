@@ -138,9 +138,9 @@
     })
   }
 
-  /* ---------- demo film: plays once assets/clip-demo.mp4 is added ---------- */
-  const film = document.querySelector('.film')
-  if (film) {
+  /* ---------- films: each plays in place; the tabs switch between them ---------- */
+  const films = [...document.querySelectorAll('.film')]
+  films.forEach((film) => {
     const video = film.querySelector('video')
     const play = film.querySelector('.play')
     const src = video.querySelector('source')?.getAttribute('src')
@@ -150,14 +150,35 @@
     }).catch(() => {
       film.classList.add('pending')
       play.disabled = true
-      play.innerHTML = '<span class="soon">The demo film is on its way. Until then, the <a href="product.html">product tour</a> shows every screen.</span>'
+      play.innerHTML = '<span class="soon">This film is on its way. Until then, the <a href="product.html">product tour</a> shows every screen.</span>'
     })
     play?.addEventListener('click', () => {
       film.classList.add('playing')
       video.controls = true
       video.play().catch(() => film.classList.remove('playing'))
     })
+  })
+  const filmTabs = [...document.querySelectorAll('.film-picker [role="tab"]')]
+  const chooseFilm = (tab) => {
+    filmTabs.forEach((t) => {
+      const on = t === tab
+      t.setAttribute('aria-selected', String(on))
+      t.tabIndex = on ? 0 : -1
+      const panel = document.getElementById(t.getAttribute('aria-controls'))
+      panel.hidden = !on
+      if (!on) panel.querySelector('video')?.pause()
+    })
   }
+  filmTabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => chooseFilm(tab))
+    tab.addEventListener('keydown', (e) => {
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+      if (!step) return
+      const next = filmTabs[(i + step + filmTabs.length) % filmTabs.length]
+      chooseFilm(next)
+      next.focus()
+    })
+  })
 
   /* ---------- team photos: shown when assets/team/<name>.webp or .jpg exists ---------- */
   document.querySelectorAll('.face[data-photo]').forEach((face) => {
@@ -223,7 +244,7 @@
     ['Overview', 'index.html'], ['Try a checkpoint', 'index.html#main'], ['Before, during and after', 'index.html#how'],
     ['The real app, in motion', 'index.html#reel'], ['Demo film', 'index.html#film'], ['Product tour: lecturers', 'product.html#lecturers'],
     ['Product tour: students', 'product.html#students'], ['Product tour: administrators', 'product.html#administrators'],
-    ['How it’s built', 'built.html'], ['Guides', 'guides.html'], ['Guide for students', 'guides.html#students'], ['Guide for lecturers', 'guides.html#lecturers'], ['Guide for administrators', 'guides.html#administrators'], ['Troubleshooting', 'guides.html#troubleshooting'], ['Questions people ask', 'index.html#faq'], ['Privacy', 'privacy.html'], ['Team', 'team.html'], ['Request a demo', 'team.html#contact'],
+    ['How it’s built', 'built.html'], ['Guides', 'guides.html'], ['Guide for students', 'guides.html#students'], ['Guide for lecturers', 'guides.html#lecturers'], ['Guide for administrators', 'guides.html#administrators'], ['Troubleshooting', 'guides.html#troubleshooting'], ['Questions people ask', 'index.html#faq'], ['Privacy', 'privacy.html'], ['Team', 'team.html'], ['Try it: run a checkpoint', 'try.html'], ['Try the camera demo', 'try/'], ['Request a demo', 'team.html#contact'],
   ]
   const palette = document.createElement('dialog')
   palette.className = 'palette'
