@@ -169,6 +169,8 @@ AUDIENCE = {
     ("GET", "/api/v1/sessions/{session_id}/question-plan"): STAFF,
     ("GET", "/api/v1/sessions/{session_id}/question-plan/candidates"): STAFF,
     ("PUT", "/api/v1/sessions/{session_id}/question-plan"): STAFF,
+    ("GET", "/api/v1/sessions/{session_id}/question-queue"): STAFF,
+    ("PUT", "/api/v1/sessions/{session_id}/question-queue"): STAFF,
     ("GET", "/api/v1/sessions/{session_id}/ai-controls"): STAFF,
     ("PUT", "/api/v1/sessions/{session_id}/ai-controls"): STAFF,
     ("GET", "/api/v1/sessions/{session_id}/questions"): STAFF,
@@ -233,6 +235,8 @@ def call(client: TestClient, method: str, path: str, **ids: UUID):  # noqa: ANN2
     body = {} if method != "GET" else None
     if method == "PUT" and path.endswith("/question-plan"):
         body = {"selected_only": False, "reviewed_confirmed": True}
+    if method == "PUT" and path.endswith("/question-queue"):
+        body = {"question_id": None}
     if method == "PUT" and path.endswith("/end-when-lecturer-leaves"):
         body = {"end_when_lecturer_leaves": True}
     return client.request(method, filled(path, **ids), json=body)

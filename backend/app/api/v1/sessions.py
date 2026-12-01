@@ -317,8 +317,13 @@ async def get_queued_question(
 
 
 @router.put("/{session_id}/question-queue", response_model=QueuedQuestion, dependencies=_staff)
+@audit_action("CHECKPOINT_QUEUE_CHANGED")
 async def set_queued_question(
-    session_id: UUID, payload: QueuedQuestion, principal: CurrentUser, db: DbSession
+    session_id: UUID,
+    payload: QueuedQuestion,
+    principal: CurrentUser,
+    settings: AppSettings,
+    db: DbSession,
 ) -> QueuedQuestion:
     repo = SessionRepository(db)
     row = await session_lifecycle.owned_session(repo, principal, session_id)

@@ -60,6 +60,7 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
   }, [path])
 
   const cancelStarting = useCallback(() => {
+    attempt.current++
     const pending = starting.current
     starting.current = null
     pending?.abort.abort()
@@ -74,7 +75,6 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
   }, [release])
 
   const stop = useCallback((message?: string) => {
-    attempt.current++
     cancelStarting()
     releaseActive()
     setPhase('off'); setConfirmed(false); setArmed(false)
@@ -120,7 +120,7 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('pagehide', pagehide)
     return () => {
-      stopped = true; attempt.current++
+      stopped = true
       statusAbort?.abort()
       cancelStarting()
       window.clearInterval(timer)

@@ -514,15 +514,19 @@ async def test_a_model_that_cannot_answer_is_a_fixed_error_on_the_stream(db, app
     assert _types(_events(_ask(client, live.id, request_id="req-2")))[-1] == "completed"
 
 
-async def test_a_question_that_cannot_be_embedded_is_a_fixed_error(db, app, tutor) -> None:
+async def test_a_question_that_cannot_be_embedded_uses_scoped_lecture_keywords(db, app, tutor):
     client, _, _ = db
     live = await _running_class(db, app)
     tutor.model.embed_error = ModelUnreachableError("down")
 
-    events = _events(_ask(client, live.id))
+    events = _events(
+        _ask(client, live.id, question="How does transfer learning use a trained network?")
+    )
 
-    assert _types(events) == ["accepted", "error"]
-    assert tutor.model.prompts == []
+    assert _types(events)[-1] == "completed"
+    assert [e["grounded"] for e in events if e["type"] == "delta"] == [True]
+    [citation] = [event["citation"] for event in events if event["type"] == "citation"]
+    assert citation["id"] == str(live.chunk_id)
 
 
 # -- who may ask ------------------------------------------------------------------------
