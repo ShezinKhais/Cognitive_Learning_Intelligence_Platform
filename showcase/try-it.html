@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try it: C.L.I.P</title>
+<meta name="description" content="Run a checkpoint as the lecturer and watch a class of thirty answer, or try the camera indicators in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="C.L.I.P">
+<meta property="og:image" content="assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Try it: C.L.I.P">
+<meta property="og:description" content="Run a checkpoint as the lecturer and watch a class of thirty answer, or try the camera indicators in your browser.">
+<meta name="theme-color" content="#5b5fc7">
+<link rel="icon" href="assets/teams-icon.png">
+<link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css?v=4c001a31">
+<link rel="stylesheet" href="assets/motion.css?v=816b08c1">
+<link rel="stylesheet" href="assets/pieces.css?v=660da2c5">
+<link rel="stylesheet" href="assets/intro.css?v=feaff0e0">
+<link rel="stylesheet" href="assets/sim.css?v=567c0269">
+<link rel="stylesheet" href="assets/features.css?v=0f63c511">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script src="assets/intro.js?v=b90f4386"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="index.html" aria-label="C.L.I.P home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="product.html">Product tour</a>
+      <a href="built.html">How it’s built</a>
+      <a href="guides.html">Guides</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="team.html">Team</a>
+      <a href="try-it.html" aria-current="page">Try it</a>
+    </nav>
+    <div class="header-end">
+      <button class="goto" type="button" data-goto aria-label="Go to (Ctrl K)"><svg data-i="search"></svg><span>Go to</span><kbd>Ctrl K</kbd></button>
+      <div class="theme-switch" role="group" aria-label="Theme">
+        <button type="button" data-theme="device" aria-label="Match device"><svg data-i="monitor"></svg></button>
+        <button type="button" data-theme="light" aria-label="Light"><svg data-i="sun"></svg></button>
+        <button type="button" data-theme="dark" aria-label="Dark"><svg data-i="moon"></svg></button>
+      </div>
+      <a class="btn btn-primary" href="team.html#contact">Request a demo</a>
+      <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg data-i="menu"></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<div class="page-head"><div class="wrap">
+  <h1>Try it.</h1>
+  <p class="lead">Run a checkpoint the way a lecturer does, with a class of thirty. No sign-in and no camera; nothing leaves this page.</p>
+</div></div>
+
+<section id="sim" style="padding-top:0">
+  <div class="wrap sim-layout">
+    <div class="sim-card">
+      <h2>Send a checkpoint</h2>
+      <p>You’re teaching recursion and want to know whether the class is following before you move on.</p>
+      <fieldset class="sim-class">
+        <legend>How well does this class know it?</legend>
+        <div class="seg">
+          <label><input type="radio" name="sim-class" value="ready"><span>Most have it</span></label>
+          <label><input type="radio" name="sim-class" value="mixed" checked><span>Mixed</span></label>
+          <label><input type="radio" name="sim-class" value="lost"><span>Most are lost</span></label>
+        </div>
+      </fieldset>
+      <div class="sim-question">
+        <span class="from">Drafted from slide 7 and approved by you</span>
+        <b>What does a recursive function call itself to solve?</b>
+        <ol>
+          <li><span>A</span>A larger problem</li>
+          <li class="key"><span>B</span>A smaller instance of the same problem</li>
+          <li><span>C</span>A different problem</li>
+          <li><span>D</span>A random problem</li>
+        </ol>
+        <span class="note">Students see the question in their Teams side panel, with 20 seconds to answer.</span>
+      </div>
+      <div class="sim-actions">
+        <button class="btn btn-primary" id="sim-send" type="button"><svg data-i="send"></svg>Send the checkpoint</button>
+        <button class="btn btn-quiet" id="sim-again" type="button"><svg data-i="rotate-ccw"></svg>Reset</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="class-box sim-room">
+        <div class="class-head"><span><b>Live class</b>, 30 students</span><span class="live"><span id="sim-clock">20s</span></span></div>
+        <div class="tiles" aria-hidden="true"></div>
+        <div class="sim-bar" aria-hidden="true"><i class="r"></i><i class="w"></i></div>
+        <div class="class-legend">
+          <span><i style="background:#1e7a4c"></i>Right<b id="sim-r">0</b></span>
+          <span><i style="background:#b3261e"></i>Wrong<b id="sim-w">0</b></span>
+          <span><i style="background:transparent;outline:1px dashed rgba(255,255,255,.4)"></i>Not answered<b id="sim-n">30</b></span>
+        </div>
+      </div>
+      <p class="sim-privacy" id="sim-status" role="status">Waiting for you to send a checkpoint</p>
+      <div id="sim-result" class="sim-result" role="status" hidden></div>
+      <p class="sim-privacy">Each student sees only their own answer. You see the class as a whole. The students here are made up; the panel and the advice match the real app.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-block:clamp(40px,6vw,72px)">
+  <div class="wrap">
+    <div class="try-camera">
+      <svg data-i="camera"></svg>
+      <div><h2>Try the camera indicators</h2><p>See how C.L.I.P estimates whether someone is facing the screen. It runs in your browser, and nothing is sent or stored.</p></div>
+      <a class="btn btn-secondary" href="try/">Open the camera demo</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="wordmark" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav aria-label="Footer"><a href="product.html">Product tour</a><a href="built.html">How it’s built</a><a href="guides.html">Guides</a><a href="privacy.html">Privacy</a><a href="team.html">Team</a><a href="try-it.html">Try it</a><a href="try/">Try the camera demo</a><a href="mailto:clip4learning@gmail.com">clip4learning@gmail.com</a></nav>
+    <p>Cognitive Learning Intelligence Platform. A final-year project at the University of Wollongong in Dubai, 2026.</p>
+  </div>
+</footer>
+
+<script src="assets/icons.js?v=14a25cde"></script>
+<script src="assets/site.js?v=d53cd9ab"></script>
+<script src="assets/site-config.js?v=c5bc9a9b"></script>
+<script src="assets/pieces.js?v=349d2f0a"></script>
+<script src="assets/features.js?v=5fc8ebcd"></script>
+<script src="assets/sim.js?v=f0d3e35b"></script>
+<script src="assets/motion.js?v=b1c6eada"></script>
+</body>
+</html>

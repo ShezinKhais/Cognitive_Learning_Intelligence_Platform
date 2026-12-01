@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy: C.L.I.P</title>
+<meta name="description" content="How C.L.I.P handles student data: on-device indicators, local AI, separate consent, retention and an audit log.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="C.L.I.P">
+<meta property="og:image" content="assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Privacy: C.L.I.P">
+<meta property="og:description" content="How C.L.I.P handles student data: on-device indicators, local AI, separate consent, retention and an audit log.">
+<meta name="theme-color" content="#5b5fc7">
+<link rel="icon" href="assets/teams-icon.png">
+<link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css?v=4c001a31">
+<link rel="stylesheet" href="assets/motion.css?v=816b08c1">
+<link rel="stylesheet" href="assets/pieces.css?v=660da2c5">
+<link rel="stylesheet" href="assets/intro.css?v=feaff0e0">
+<link rel="stylesheet" href="assets/features.css?v=0f63c511">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('clip-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script src="assets/intro.js?v=b90f4386"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="index.html" aria-label="C.L.I.P home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="product.html">Product tour</a>
+      <a href="built.html">How it’s built</a>
+      <a href="guides.html">Guides</a>
+      <a href="privacy.html" aria-current="page">Privacy</a>
+      <a href="team.html">Team</a>
+      <a href="try-it.html">Try it</a>
+    </nav>
+    <div class="header-end">
+      <button class="goto" type="button" data-goto aria-label="Go to (Ctrl K)"><svg data-i="search"></svg><span>Go to</span><kbd>Ctrl K</kbd></button>
+      <div class="theme-switch" role="group" aria-label="Theme">
+        <button type="button" data-theme="device" aria-label="Match device"><svg data-i="monitor"></svg></button>
+        <button type="button" data-theme="light" aria-label="Light"><svg data-i="sun"></svg></button>
+        <button type="button" data-theme="dark" aria-label="Dark"><svg data-i="moon"></svg></button>
+      </div>
+      <a class="btn btn-primary" href="team.html#contact">Request a demo</a>
+      <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg data-i="menu"></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<div class="page-head"><div class="wrap">
+  <h1>Built so students can <span class="hl" data-ink="say yes.">say yes.</span></h1>
+  <p class="lead">C.L.I.P sits in a live class. That only works if students trust it, so the limits are part of the design, not a setting.</p>
+</div></div>
+<section style="padding-top:8px;padding-bottom:0"><div class="wrap"><div class="flow rv">
+      <div class="node">
+        <span class="ico"><svg data-i="monitor"></svg></span>
+        <h3>Student’s device</h3>
+        <p>Camera and microphone indicators are worked out in the browser.</p>
+        <div class="blocked"><svg data-i="video-off"></svg>Video and sound never leave the device</div>
+      </div>
+      <div class="pipe" aria-hidden="true"><i class="packet"></i><i class="packet"></i></div>
+      <div class="node">
+        <span class="ico"><svg data-i="server"></svg></span>
+        <h3>C.L.I.P platform</h3>
+        <p>AI models run on our own server, not an outside AI service.</p>
+        <div class="blocked"><svg data-i="x"></svg>No recordings stored</div>
+      </div>
+    </div></div></section>
+<section style="padding-top:48px"><div class="wrap privacy-grid">
+  <div class="section-head" style="margin-bottom:0">
+    <p class="decides">The AI suggests. <span class="hl" data-ink="The lecturer decides.">The lecturer decides.</span></p>
+    <p class="lead">C.L.I.P doesn’t grade students and doesn’t watch them. It tells a lecturer how a class is answering so they can teach better, and it leaves every decision with them.</p>
+  </div>
+  <ul class="promises">
+    <li><svg data-i="eye-off"></svg><div><h3>Video and sound stay on the device</h3><p>Camera and microphone indicators are optional, off by default, and worked out in the student’s browser. Only an estimate is sent, never the picture or the sound.</p></div></li>
+    <li><svg data-i="server"></svg><div><h3>Local AI</h3><p>Question drafting, answer marking and the tutor run on models C.L.I.P hosts itself. Lecture material and answers aren’t sent to an outside AI service.</p></div></li>
+    <li><svg data-i="lock"></svg><div><h3>Only you see your answers</h3><p>A student’s answers and progress are private to them. Lecturers see the class as a whole and the topics it found hard.</p></div></li>
+    <li><svg data-i="hand"></svg><div><h3>Each permission on its own</h3><p>Terms are required. Engagement estimates, camera and microphone are separate choices, can be changed any time, and leaving them off never counts against anyone.</p></div></li>
+  </ul>
+</div></section>
+<section class="band"><div class="wrap">
+  <div class="section-head"><h2>What a student controls.</h2></div>
+  <div class="teams-grid">
+    <div><svg data-i="download"></svg><h3>Download their data</h3><p>Everything C.L.I.P holds about them, in one file, even without accepting the terms.</p></div>
+    <div><svg data-i="trash-2"></svg><h3>Ask for erasure</h3><p>A deletion request goes to administrators, and a second one must approve it before it runs.</p></div>
+    <div><svg data-i="shield-check"></svg><h3>Change their mind</h3><p>Turn indicators on or off during a class or from privacy choices, and still take part in everything.</p></div>
+  </div>
+</div></section>
+<section><div class="wrap">
+  <div class="section-head"><h2>What administrators can show.</h2><p class="lead">Accountability that an auditor or an ethics committee can check.</p></div>
+  <ul class="promises">
+    <li><svg data-i="history"></svg><div><h3>90-day retention</h3><p>Expired sessions, answers and roster syncs are purged in the background, never during a live class, with a preview of what is due first.</p></div></li>
+    <li><svg data-i="scroll-text"></svg><div><h3>A full audit log</h3><p>Who accessed what, and when. The log holds metadata only, never a student’s words.</p></div></li>
+    <li><svg data-i="shield-check"></svg><div><h3>Security tested</h3><p>Sessions end everywhere after a password change, roles are checked on every request, and the team reviewed privacy and fairness before release.</p></div></li>
+  </ul>
+</div></section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="wordmark" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>C.L.I.P</a>
+    <nav aria-label="Footer"><a href="product.html">Product tour</a><a href="built.html">How it’s built</a><a href="guides.html">Guides</a><a href="privacy.html">Privacy</a><a href="team.html">Team</a><a href="try-it.html">Try it</a><a href="try/">Try the camera demo</a><a href="mailto:clip4learning@gmail.com">clip4learning@gmail.com</a></nav>
+    <p>Cognitive Learning Intelligence Platform. A final-year project at the University of Wollongong in Dubai, 2026.</p>
+  </div>
+</footer>
+
+<script src="assets/icons.js?v=14a25cde"></script>
+<script src="assets/site.js?v=d53cd9ab"></script>
+<script src="assets/site-config.js?v=c5bc9a9b"></script>
+<script src="assets/pieces.js?v=349d2f0a"></script>
+<script src="assets/features.js?v=5fc8ebcd"></script>
+<script src="assets/motion.js?v=b1c6eada"></script>
+</body>
+</html>
