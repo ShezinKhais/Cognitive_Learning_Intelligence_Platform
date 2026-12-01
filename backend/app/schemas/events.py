@@ -198,6 +198,10 @@ class RoomConfirmPayload(BaseModel):
     room_label: str = Field(min_length=1, max_length=MAX_ROOM_LABEL_LENGTH)
 
 
+class PanelVisibilityPayload(BaseModel):
+    visible: bool
+
+
 class ClientEvent(BaseModel):
     type: ClientEventType
     data: dict[str, Any] = Field(default_factory=dict)
@@ -447,10 +451,6 @@ class ServerEvent(BaseModel):
 # Every event type maps to the model describing its `data`. None means the event
 # carries no payload. A test asserts this covers both enums, so an event cannot
 # be declared without also declaring its shape.
-class PanelVisibilityPayload(BaseModel):
-    visible: bool
-
-
 CLIENT_PAYLOADS: dict[ClientEventType, type[BaseModel] | None] = {
     ClientEventType.AUTH: AuthPayload,
     ClientEventType.PING: None,
