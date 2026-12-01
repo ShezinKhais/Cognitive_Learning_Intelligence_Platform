@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
+
+import { backAction, historyIndex } from '../shell/back'
+import { NAVIGATION } from '../shell/navigation'
 
 import { cn } from './cn'
 import { useDocumentTitle } from './useDocumentTitle'
@@ -18,6 +21,32 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
       <ArrowLeft size={15} aria-hidden />
       <span className="link-sweep">{children}</span>
     </Link>
+  )
+}
+
+// Every side-menu page, for every role: opened directly, these have no back arrow.
+const TOP_LEVEL = Object.values(NAVIGATION).flatMap((items) => items.map((item) => item.to))
+
+/** A back arrow for a page with no fixed parent: back through the pages
+ * this tab visited, or home when it was opened directly. Teams has no
+ * browser back button, so this is the way back there. */
+export function HistoryBack() {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const action = backAction(pathname, historyIndex(window.history.state), TOP_LEVEL)
+  if (action === null) return null
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (action === 'history') void navigate(-1)
+        else void navigate('/')
+      }}
+      className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <ArrowLeft size={15} aria-hidden />
+      <span className="link-sweep">Back</span>
+    </button>
   )
 }
 
@@ -44,10 +73,12 @@ export function PageHeader({
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-5 pb-5 pt-8 sm:px-8">
         <div className="max-w-2xl">
-          {back && (
+          {back ? (
             <div className="mb-3">
               <BackLink to={back.to}>{back.label}</BackLink>
             </div>
+          ) : (
+            <BackSlot />
           )}
           <h1 className="text-[1.75rem] font-bold text-foreground">{title}</h1>
           {description && <p className="mt-1.5 text-muted-foreground">{description}</p>}
@@ -56,6 +87,16 @@ export function PageHeader({
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </header>
+  )
+}
+
+function BackSlot() {
+  const { pathname } = useLocation()
+  if (backAction(pathname, historyIndex(window.history.state), TOP_LEVEL) === null) return null
+  return (
+    <div className="mb-3">
+      <HistoryBack />
+    </div>
   )
 }
 

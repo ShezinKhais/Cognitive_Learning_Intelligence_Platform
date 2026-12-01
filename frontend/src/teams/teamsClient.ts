@@ -1,4 +1,4 @@
-import { app, dialog } from '@microsoft/teams-js'
+import { app, dialog, DialogDimension } from '@microsoft/teams-js'
 
 import {
   isTeamsMobileAgent,
@@ -95,6 +95,21 @@ export function closeTeamsDialog(): boolean {
   try {
     if (!dialog.url.isSupported()) return false
     dialog.url.submit()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Open a C.L.I.P page in a large Teams dialog over the meeting. Returns false
+ * outside Teams, or where Teams has no dialogs, so the caller can open it in
+ * a browser tab instead.
+ */
+export function openInTeamsDialog(url: string, title: string): boolean {
+  try {
+    if (!dialog.url.isSupported()) return false
+    dialog.url.open({ url, title, size: { height: DialogDimension.Large, width: DialogDimension.Large } })
     return true
   } catch {
     return false

@@ -19,6 +19,12 @@ part for them:
 - It tells the lecturer in their Teams activity feed (TeamsActivity.Send)
   which class the meeting will run. The notice opens the C.L.I.P tab in that
   meeting.
+- A class meeting that ends up with two C.L.I.P tabs, because someone added
+  it again from Apps, has the extra ones removed on the next sweep, so the
+  call shows one C.L.I.P icon. The last one is never removed, and a removed
+  C.L.I.P is never put back. Every sweep keeps the same tab, whatever order
+  Graph lists them in, and a meeting's tabs are only ever changed by one
+  sweep at a time, so two sweeps cannot each remove the tab the other kept.
 
 Everything after that is what already happens once C.L.I.P is in a meeting
 (teams_meeting_flow): the meeting starting starts the class its title names,
@@ -34,12 +40,13 @@ is tried again on the next sweep, and a failed notice is not retried.
 
 The tenant's administrator grants the Graph permissions above as
 application permissions, with admin consent. Without them the sweep logs
-the refusal and does nothing else.
+the refusal and does nothing else; any it lacks are named in the log once.
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import json
 import logging
@@ -49,7 +56,7 @@ from urllib.parse import quote, urlencode, urlsplit
 from uuid import UUID
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings, get_settings
@@ -85,6 +92,16 @@ ACTIVITY_TYPE = "meetingReady"
 MAX_EVENTS = 100
 # Pages of calendar read per lecturer per sweep; 2,000 events at 100 a page.
 MAX_PAGES = 20
+# The application permissions the sweep and short-link lookups need. Missing
+# ones are named in the log once, so an administrator can see why nothing
+# happens.
+REQUIRED_ROLES = (
+    "Calendars.Read",
+    "OnlineMeetings.Read.All",
+    "TeamsAppInstallation.ReadWriteSelfForChat.All",
+    "TeamsTab.ReadWriteSelfForChat.All",
+    "TeamsActivity.Send",
+)
 
 
 @dataclass(frozen=True)
@@ -134,6 +151,31 @@ def is_clip_tab(tab: object, catalog: str, content: str) -> bool:
     except ValueError:
         return False
     return (url.scheme, url.netloc, url.path) == (expected.scheme, expected.netloc, expected.path)
+
+
+def is_verified_clip_tab(tab: object, catalog: str, content: str) -> bool:
+    """A C.L.I.P tab whose app Graph named, so it is certainly ours to remove."""
+    if not is_clip_tab(tab, catalog, content):
+        return False
+    app = tab.get("teamsApp")  # type: ignore[union-attr]
+    return isinstance(app, dict) and app.get("id") == catalog
+
+
+def missing_roles(token: str) -> list[str]:
+    """The application permissions this token lacks. Reads the token's own
+    claims without verifying them; used only to decide what to log."""
+    try:
+        claims = token.split(".")[1]
+        decoded = json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))
+        granted = set(decoded.get("roles") or [])
+    except (IndexError, ValueError, AttributeError, TypeError):
+        return list(REQUIRED_ROLES)
+    return [role for role in REQUIRED_ROLES if role not in granted]
+
+
+def _tab_content(base: str) -> str:
+    """The C.L.I.P meeting tab's content URL, without its query."""
+    return panel_url(base, UUID(int=0), "/teams/meeting").split("?", 1)[0]
 
 
 def tab_deep_link(app_id: str, thread: str) -> str:
@@ -222,26 +264,70 @@ class Graph:
         response.raise_for_status()
         return True
 
-    async def pin_tab(self, thread: str, catalog: str, base: str) -> None:
+    async def clip_tabs(self, thread: str, catalog: str, base: str) -> list[dict]:
+        """The C.L.I.P tabs in a meeting's chat, as Graph describes them."""
         tabs = f"{GRAPH}/chats/{quote(thread, safe='')}/tabs"
-        content = panel_url(base, UUID(int=0), "/teams/meeting").split("?", 1)[0]
+        content = _tab_content(base)
+        found: list[dict] = []
         response = await self.client.get(tabs, headers=self.headers, params={"$expand": "teamsApp"})
         for _ in range(MAX_PAGES):
             response.raise_for_status()
             body = response.json()
             if not isinstance(body, dict) or not isinstance(body.get("value"), list):
                 raise ValueError("Teams did not return a complete tab list")
-            for tab in body["value"]:
-                if is_clip_tab(tab, catalog, content):
-                    return
+            found.extend(tab for tab in body["value"] if is_clip_tab(tab, catalog, content))
             following = body.get("@odata.nextLink")
             if not following:
-                break
+                return found
             if not isinstance(following, str) or not following.startswith(f"{GRAPH}/"):
                 raise ValueError("Teams returned an unexpected tab list URL")
             response = await self.client.get(following, headers=self.headers)
-        else:
-            raise ValueError("Teams returned too many tab pages")
+        raise ValueError("Teams returned too many tab pages")
+
+    async def dedupe_tabs(self, thread: str, catalog: str, base: str) -> bool:
+        """Leave one C.L.I.P tab in a meeting. Adding C.L.I.P again from Apps
+        gives the meeting a second tab and a second C.L.I.P icon in the call.
+        True when the meeting has a C.L.I.P tab; the last one is never removed.
+
+        The tab kept does not depend on Graph's order: a tab whose app Graph
+        named comes first, then the lowest id. A tab is removed only when it
+        is fetched again on its own and still is a C.L.I.P tab with C.L.I.P's
+        app; one Graph lists without its app is left alone. The caller holds
+        the meeting's tab lock (MeetingWatch._tab_lock).
+        """
+        content = _tab_content(base)
+        found = await self.clip_tabs(thread, catalog, base)
+        named = [tab for tab in found if isinstance(tab.get("id"), str) and tab["id"]]
+        if not named:
+            return bool(found)
+        keep = min(
+            named, key=lambda tab: (not is_verified_clip_tab(tab, catalog, content), tab["id"])
+        )
+        chat_tabs = f"{GRAPH}/chats/{quote(thread, safe='')}/tabs"
+        for tab in named:
+            if tab is keep or not is_verified_clip_tab(tab, catalog, content):
+                continue
+            url = f"{chat_tabs}/{quote(tab['id'], safe='')}"
+            current = await self.client.get(
+                url, headers=self.headers, params={"$expand": "teamsApp"}
+            )
+            if current.status_code == 404:
+                continue
+            current.raise_for_status()
+            if not is_verified_clip_tab(current.json(), catalog, content):
+                log.info("a C.L.I.P tab changed before it was removed and was left alone")
+                continue
+            response = await self.client.delete(url, headers=self.headers)
+            if response.status_code != 404:
+                response.raise_for_status()
+            log.info("a second C.L.I.P tab was removed from a meeting")
+        return True
+
+    async def pin_tab(self, thread: str, catalog: str, base: str) -> None:
+        if await self.dedupe_tabs(thread, catalog, base):
+            return
+        tabs = f"{GRAPH}/chats/{quote(thread, safe='')}/tabs"
+        content = _tab_content(base)
         response = await self.client.post(
             tabs,
             headers=self.headers,
@@ -279,6 +365,7 @@ class MeetingWatch:
     def __init__(self) -> None:
         self.catalog: str | None = None
         self.task: asyncio.Task | None = None
+        self.roles_reported = False
 
     def start(self, settings: Settings) -> None:
         if settings.teams_auto_join_enabled and self.task is None:
@@ -296,7 +383,17 @@ class MeetingWatch:
             settings = get_settings()
             try:
                 async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
-                    graph = Graph(client, await graph_token(client, settings))
+                    token = await graph_token(client, settings)
+                    missing = missing_roles(token)
+                    if missing and not self.roles_reported:
+                        self.roles_reported = True
+                        log.warning(
+                            "Teams auto-join is missing the Graph application permissions "
+                            "%s. A tenant administrator grants them with admin consent "
+                            "(docs/teams-tenant-setup.md).",
+                            ", ".join(missing),
+                        )
+                    graph = Graph(client, token)
                     await self.sweep(settings, graph)
             except asyncio.CancelledError:
                 raise
@@ -381,6 +478,7 @@ class MeetingWatch:
         row = await db.get(TeamsAutoJoin, thread)
         if row is not None and row.tab_pinned and not row.notice_owed:
             # Done before; if C.L.I.P was removed since, it stays removed.
+            await self._dedupe(db, graph, thread, settings)
             return False
         if row is None:
             known = await db.scalar(
@@ -390,6 +488,7 @@ class MeetingWatch:
             )
             if known is not None:
                 # Added by hand: the lecturer set this meeting up themselves.
+                await self._dedupe(db, graph, thread, settings)
                 return False
             try:
                 fresh = await graph.install(thread, self.catalog)
@@ -413,8 +512,10 @@ class MeetingWatch:
                 await db.rollback()
                 return False
         # Keep overlapping sweeps from both listing an empty set of tabs
-        # and then each creating one for the same meeting.
+        # and then each creating one for the same meeting, and from changing
+        # its tabs while another sweep removes duplicates on the other paths.
         await db.refresh(row, with_for_update=True)
+        await self._tab_lock(db, thread)
         if not row.tab_pinned:
             try:
                 await graph.pin_tab(thread, self.catalog, settings.teams_app_base_url)
@@ -442,6 +543,27 @@ class MeetingWatch:
         await db.commit()
         log.info("C.L.I.P is in a class meeting a lecturer organises")
         return sent
+
+    @staticmethod
+    async def _tab_lock(db, thread: str) -> None:  # noqa: ANN001
+        """Hold the meeting's tabs for the rest of this transaction. Every path
+        that lists and then changes a meeting's tabs takes it, in every worker,
+        so no two of them act on the same list at once."""
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+            {"key": f"teams-meeting-tabs:{thread}"},
+        )
+
+    async def _dedupe(self, db, graph: Graph, thread: str, settings: Settings) -> None:  # noqa: ANN001
+        assert self.catalog is not None
+        try:
+            await self._tab_lock(db, thread)
+            await graph.dedupe_tabs(thread, self.catalog, settings.teams_app_base_url)
+        except (httpx.HTTPError, ValueError) as exc:
+            log.info("duplicate C.L.I.P tabs not checked: %s", type(exc).__name__)
+        finally:
+            # Ends the transaction, which releases the lock.
+            await db.rollback()
 
 
 watch = MeetingWatch()
