@@ -92,7 +92,7 @@ export function SocraticChatPanel({
           </div>
         </div>
         <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
-          Ask about the lecture or about studying. Answers from the material show their sources, and quiz answers are never given away.
+          Ask about the lecture or about studying. Replies cite lecture sources. A full checkpoint explanation becomes available after the response window closes.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button

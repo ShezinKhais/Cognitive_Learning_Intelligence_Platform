@@ -172,8 +172,9 @@ reaches students until the lecturer approves it.
 
 Once a session starts, the classroom delivers an approved question every 15 to 20 minutes
 (`CHECKPOINT_INTERVAL_MIN_SECONDS`, `CHECKPOINT_INTERVAL_MAX_SECONDS`), or when the
-lecturer sends one manually. Each question is open for 30 seconds
-(`CHECKPOINT_RESPONSE_WINDOW_SECONDS`). The timer pauses with the class, and a student who
+lecturer sends one manually. Easy, medium and hard questions allow 25, 35 and 45 seconds,
+respectively. A lecturer can set a class-wide window, and a deployment can set its
+own default with `CHECKPOINT_RESPONSE_WINDOW_SECONDS`. The timer pauses with the class, and a student who
 joins late is shown the question that is open.
 
 ### Phase 4 - Classification and feedback
