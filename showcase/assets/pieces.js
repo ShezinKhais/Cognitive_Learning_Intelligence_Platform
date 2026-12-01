@@ -78,6 +78,31 @@
 // Recorded flows: a player that steps through each flow, and loops that play only on screen.
 ;(() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  // A pause button on every clip that plays by itself. Once paused, a clip stays
+  // paused until the visitor plays it again, even when it scrolls back into view.
+  const ICON = {
+    pause: '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>',
+    play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+  }
+  const held = new WeakSet()
+  const addToggle = (v) => {
+    const frame = v.closest('.shot-frame')
+    if (!frame || still) return
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'clip-toggle'
+    const draw = () => {
+      const paused = held.has(v)
+      b.setAttribute('aria-label', paused ? 'Play the clip' : 'Pause the clip')
+      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paused ? ICON.play : ICON.pause}</svg>`
+    }
+    b.addEventListener('click', () => {
+      if (held.has(v)) { held.delete(v); v.play().catch(() => {}) } else { held.add(v); v.pause() }
+      draw()
+    })
+    draw()
+    frame.append(b)
+  }
   const video = document.querySelector('#reel-video')
   if (video) {
     const tabs = [...document.querySelectorAll('.reel-tabs [data-clip]')]
@@ -91,7 +116,7 @@
       video.poster = `assets/clips/${key}.webp`
       video.src = `assets/clips/${key}.webm`
       title.textContent = tabs[at].querySelector('.what').textContent
-      if (play && visible && !still) video.play().catch(() => {})
+      if (play && visible && !still && !held.has(video)) video.play().catch(() => {})
     }
     tabs.forEach((t, i) => t.addEventListener('click', () => { pick(i); if (still) video.controls = true }))
     tabs.forEach((t) => t.addEventListener('keydown', (e) => {
@@ -103,11 +128,12 @@
     })
     video.addEventListener('ended', () => setTimeout(() => pick(at + 1), 600))
     if (still) video.controls = true
+    addToggle(video)
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((entries) => {
         visible = entries[0].isIntersecting
         if (still) return
-        if (visible) video.play().catch(() => {})
+        if (visible && !held.has(video)) video.play().catch(() => {})
         else video.pause()
       }, { threshold: 0.35 }).observe(video)
     }
@@ -116,9 +142,9 @@
   const loops = document.querySelectorAll('video[data-loop]')
   if (loops.length && 'IntersectionObserver' in window && !still) {
     const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-      if (e.isIntersecting) { e.target.preload = 'auto'; e.target.play().catch(() => {}) } else e.target.pause()
+      if (e.isIntersecting) { e.target.preload = 'auto'; if (!held.has(e.target)) e.target.play().catch(() => {}) } else e.target.pause()
     }), { threshold: 0.35 })
-    loops.forEach((v) => io.observe(v))
+    loops.forEach((v) => { io.observe(v); addToggle(v) })
   } else loops.forEach((v) => { v.controls = true })
 })()
 

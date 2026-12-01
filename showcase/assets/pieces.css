@@ -104,7 +104,7 @@
 .node .ico { width: 40px; height: 40px; border-radius: 10px; }
 
 /* ---------- recorded flows ---------- */
-.shot-frame { margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--card); box-shadow: var(--shadow); }
+.shot-frame { position: relative; margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--card); box-shadow: var(--shadow); }
 .shot-frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: var(--muted); }
 .reel { display: grid; grid-template-columns: minmax(240px, .38fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 32px); align-items: start; }
 .reel-tabs { display: grid; gap: 8px; }
@@ -145,14 +145,14 @@
 @media (max-width: 560px) { .team { grid-template-columns: minmax(0, 1fr); } }
 
 /* Two films, one player at a time. */
-.film-picker { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 12px; background: var(--muted); }
-.film-picker button { display: inline-flex; align-items: baseline; gap: 8px; border: 0; border-radius: 9px; padding: 9px 16px; background: transparent; color: var(--muted-foreground); font: 700 .95rem var(--font); cursor: pointer; }
-.film-picker button span { font-weight: 600; font-size: .85rem; font-variant-numeric: tabular-nums; }
-.film-picker button[aria-selected="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgba(18, 19, 32, .12); }
-.film-picker button:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 2px; }
 .film[hidden] { display: none; }
 .film video::cue { font: 600 1.05rem var(--font); background: rgba(18, 19, 32, .78); }
-@media (max-width: 520px) { .film-picker { display: flex; } .film-picker button { flex: 1; justify-content: center; padding: 9px 8px; } }
 
 /* Downloads on the guides page. */
 .downloads { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Pause and play for clips that play by themselves. */
+.clip-toggle { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(18, 19, 32, .72); color: #fff; cursor: pointer; }
+.clip-toggle svg { width: 16px; height: 16px; }
+.clip-toggle:hover { background: rgba(18, 19, 32, .9); }
+.clip-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

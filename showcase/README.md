@@ -12,19 +12,19 @@ It is plain HTML, CSS and JavaScript with no build step and no dependencies.
 
 ## Preview
 
-From anywhere:
+From the repository root:
 
 ```sh
-python -m http.server 8090 --directory C:/Users/User/Documents/GitHub/_wtshow/showcase
+python scripts/serve_showcase.py
 ```
 
-Then open http://localhost:8090.
+Then open http://localhost:8090. The server listens on this machine only.
 
 ## Before publishing
 
 Once the site has its address, make `og:image` absolute in each page's head (for example `https://clip-showcase.netlify.app/assets/og-card.png`); social sites ignore relative image URLs.
 
-The demo film is `assets/clip-demo.mp4` (H.264, 1920x1080, 2 minutes, index at the front so it streams) with its poster from the film's title frame. Team photos are square crops in `assets/team/`. The local Python preview server can't seek in the film; Netlify can.
+The film is `assets/clip-explainer.mp4` (2 minutes 27, captions in `assets/clip-explainer.vtt`) with its poster `assets/clip-explainer-poster.webp`. Team photos are square crops in `assets/team/`. The local Python preview server can't seek in the film; Netlify can.
 
 ## Motion
 

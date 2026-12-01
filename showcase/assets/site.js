@@ -158,27 +158,6 @@
       video.play().catch(() => film.classList.remove('playing'))
     })
   })
-  const filmTabs = [...document.querySelectorAll('.film-picker [role="tab"]')]
-  const chooseFilm = (tab) => {
-    filmTabs.forEach((t) => {
-      const on = t === tab
-      t.setAttribute('aria-selected', String(on))
-      t.tabIndex = on ? 0 : -1
-      const panel = document.getElementById(t.getAttribute('aria-controls'))
-      panel.hidden = !on
-      if (!on) panel.querySelector('video')?.pause()
-    })
-  }
-  filmTabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => chooseFilm(tab))
-    tab.addEventListener('keydown', (e) => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-      if (!step) return
-      const next = filmTabs[(i + step + filmTabs.length) % filmTabs.length]
-      chooseFilm(next)
-      next.focus()
-    })
-  })
 
   /* ---------- team photos: shown when assets/team/<name>.webp or .jpg exists ---------- */
   document.querySelectorAll('.face[data-photo]').forEach((face) => {
@@ -240,6 +219,13 @@
   }
 
   /* ---------- Go to (Ctrl K), as in the app ---------- */
+  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+    document.querySelectorAll('[data-goto]').forEach((b) => {
+      b.setAttribute('aria-label', 'Go to (Command K)')
+      const k = b.querySelector('kbd')
+      if (k) k.textContent = '⌘ K'
+    })
+  }
   const places = [
     ['Overview', 'index.html'], ['Try a checkpoint', 'index.html#main'], ['Before, during and after', 'index.html#how'],
     ['The real app, in motion', 'index.html#reel'], ['Demo film', 'index.html#film'], ['Product tour: lecturers', 'product.html#lecturers'],

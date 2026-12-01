@@ -428,9 +428,9 @@ footer a { text-decoration: none; } footer a:hover { color: var(--foreground); }
 [id] { scroll-margin-top: 84px; }
 
 /* Go to (Ctrl K): the app's search button and palette */
-.goto { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--muted-foreground); font: 600 .92rem var(--font); cursor: pointer; }
+.goto { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 7px 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--muted-foreground); font: 600 .92rem var(--font); cursor: pointer; }
 .goto:hover { color: var(--foreground); border-color: var(--input); }
-.goto kbd { font: 600 .75rem var(--font); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; background: var(--muted); }
+.goto kbd { display: inline-flex; align-items: center; height: 22px; font: 600 .75rem/1 var(--font); border: 1px solid var(--border); border-radius: 5px; padding: 0 6px; background: var(--muted); white-space: nowrap; }
 .palette, .viewer { border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--foreground); box-shadow: var(--shadow); padding: 0; }
 .palette { width: min(560px, calc(100% - 32px)); margin-top: 14vh; }
 .palette::backdrop, .viewer::backdrop { background: rgba(18, 19, 32, .55); backdrop-filter: blur(2px); }
