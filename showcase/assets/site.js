@@ -244,7 +244,7 @@
     ['Overview', 'index.html'], ['Try a checkpoint', 'index.html#main'], ['Before, during and after', 'index.html#how'],
     ['The real app, in motion', 'index.html#reel'], ['Demo film', 'index.html#film'], ['Product tour: lecturers', 'product.html#lecturers'],
     ['Product tour: students', 'product.html#students'], ['Product tour: administrators', 'product.html#administrators'],
-    ['How it’s built', 'built.html'], ['Guides', 'guides.html'], ['Guide for students', 'guides.html#students'], ['Guide for lecturers', 'guides.html#lecturers'], ['Guide for administrators', 'guides.html#administrators'], ['Troubleshooting', 'guides.html#troubleshooting'], ['Questions people ask', 'index.html#faq'], ['Privacy', 'privacy.html'], ['Team', 'team.html'], ['Try it: run a checkpoint', 'try.html'], ['Try the camera demo', 'try/'], ['Request a demo', 'team.html#contact'],
+    ['How it’s built', 'built.html'], ['Guides', 'guides.html'], ['Guide for students', 'guides.html#students'], ['Guide for lecturers', 'guides.html#lecturers'], ['Guide for administrators', 'guides.html#administrators'], ['Troubleshooting', 'guides.html#troubleshooting'], ['Questions people ask', 'index.html#faq'], ['Privacy', 'privacy.html'], ['Team', 'team.html'], ['Try it: run a checkpoint', 'try-it.html'], ['Try the camera demo', 'try/'], ['Request a demo', 'team.html#contact'],
   ]
   const palette = document.createElement('dialog')
   palette.className = 'palette'
