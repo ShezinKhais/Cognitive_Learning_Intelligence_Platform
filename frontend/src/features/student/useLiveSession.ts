@@ -197,7 +197,6 @@ export function useLiveSession(
 
         if (event.type === 'ready') {
           const serverTime = Date.parse(event.ts)
-          if (Number.isFinite(serverTime)) serverClockOffset.current = serverTime - Date.now()
           const ready = parseReady(event.data)
 
           if (!ready || ready.session_id !== sessionId) {
@@ -206,6 +205,14 @@ export function useLiveSession(
               'invalid ready event',
             )
             return
+          }
+
+          if (Number.isFinite(serverTime)) {
+            serverClockOffset.current = serverTime - Date.now()
+            dispatch({
+              type: 'server-clock',
+              offsetMs: serverClockOffset.current,
+            })
           }
 
           connectedOnce = true
@@ -556,7 +563,9 @@ export function useLiveSession(
     const expiresAt = Date.parse(prompt.expires_at)
     if (!Number.isFinite(expiresAt)) return
 
-    const delay = Math.max(0, expiresAt - Date.now())
+    const delay = Math.max(
+      0, expiresAt - Date.now() - state.serverClockOffsetMs,
+    )
 
     const timer = window.setTimeout(() => {
       dispatch({
@@ -566,7 +575,7 @@ export function useLiveSession(
     }, delay)
 
     return () => window.clearTimeout(timer)
-  }, [state.attentionPrompt])
+  }, [state.attentionPrompt, state.serverClockOffsetMs])
 
   // NEW: Stop waiting forever if an answer receipt does not arrive.
   useEffect(() => {
@@ -701,7 +710,7 @@ export function useLiveSession(
           0,
           Math.min(
             checkpoint.question.window_seconds * 1000,
-            Date.now() - deliveredAt,
+            Date.now() + serverClockOffset.current - deliveredAt,
           ),
         )
       : 0
@@ -756,7 +765,7 @@ export function useLiveSession(
 
   return {
     state,
-    serverClockOffsetMs: serverClockOffset.current,
+    serverClockOffsetMs: state.serverClockOffsetMs,
     confirmRoom,
     attentionConsentRejected: state.attentionConsentRejected,
     sendAttention: (value: AttentionSummary) => {

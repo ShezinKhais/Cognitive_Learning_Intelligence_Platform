@@ -107,20 +107,19 @@ async def session_chat(
     auto_catch_up = payload.source == "materials" and tutor_chat.wants_catch_up(
         payload.question, earlier
     )
-    if payload.source == "discussion":
-        context = await tutor_chat.with_discussion(
-            db, context, payload.discussion_since, payload.discussion_until
-        )
-    elif auto_catch_up:
-        if live.status == "active":
-            context = await tutor_chat.with_live_catch_up(db, context)
-        else:
-            context = await tutor_chat.with_discussion(db, context, None, None)
-    # Authorization and context checks precede admission. Revision source
-    # lookups can span many lessons, so admit before starting that work.
+    # Admit before discussion, catch-up and revision source retrieval.
     limiter = tutor_chat.get_chat_limiter()
     limiter.admit(principal.user_id)
     try:
+        if payload.source == "discussion":
+            context = await tutor_chat.with_discussion(
+                db, context, payload.discussion_since, payload.discussion_until
+            )
+        elif auto_catch_up:
+            if live.status == "active":
+                context = await tutor_chat.with_live_catch_up(db, context)
+            else:
+                context = await tutor_chat.with_discussion(db, context, None, None)
         revision = None
         if auto_catch_up and not context.discussion:
             revision = tutor_chat.RevisionReply(

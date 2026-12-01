@@ -23,6 +23,7 @@ const ALL_AI_ON: AiControls = {
 
 export interface LiveSessionState {
   connection: LiveConnectionStatus
+  serverClockOffsetMs: number
   sessionStatus: SessionStatus
   paused: boolean
   /** The lecturer's AI switches for the class. */
@@ -45,6 +46,7 @@ export interface LiveSessionState {
 
 export type LiveSessionAction =
   | { type: 'connection'; status: LiveConnectionStatus }
+  | { type: 'server-clock'; offsetMs: number }
   | { type: 'session-ended' }
   | { type: 'session-state'; payload: SessionStateEvent }
   | { type: 'question-delivered'; payload: LiveQuestion }
@@ -72,6 +74,7 @@ export function initialLiveSessionState(
 ): LiveSessionState {
   return {
     connection: 'connecting',
+    serverClockOffsetMs: 0,
     sessionStatus: status,
     paused,
     ai: ALL_AI_ON,
@@ -110,7 +113,7 @@ function questionStillOpen(
     state.sessionStatus === 'active' &&
     checkpoint.closed === null &&
     Number.isFinite(closesAt) &&
-    closesAt > Date.now()
+    closesAt > Date.now() + state.serverClockOffsetMs
   )
 }
 
@@ -139,6 +142,8 @@ export function liveSessionReducer(
   action: LiveSessionAction,
 ): LiveSessionState {
   switch (action.type) {
+    case 'server-clock':
+      return { ...state, serverClockOffsetMs: action.offsetMs }
     case 'attention-consent-rejected':
       return { ...state, attentionConsentRejected: state.attentionConsentRejected + 1 }
     case 'room-assigned':

@@ -118,6 +118,7 @@ export function LiveSessionPanel({
   const tabs = useRef<HTMLDivElement>(null)
   const returningToClass = useRef(false)
   useEffect(() => {
+    if (activeView === 'class') setReviewQuestionId(undefined)
     if (activeView === 'class' && returningToClass.current) {
       returningToClass.current = false
       tabs.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus()
@@ -145,6 +146,10 @@ export function LiveSessionPanel({
     (shown?.phase === 'submitted' && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
     (completed?.phase === 'submitted' && (!dialogQuestion || completed.question.question_id === dialogQuestion)),
   )
+  const targetCheckpoint = shown &&
+    (!dialogQuestion || shown.question.question_id === dialogQuestion)
+      ? shown : null
+  const [dialogOpenedAt] = useState(() => Date.now())
   const dialogClosed = Boolean(
     (shown?.closed && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
     (completed?.closed && (!dialogQuestion || completed.question.question_id === dialogQuestion)) ||
@@ -160,8 +165,24 @@ export function LiveSessionPanel({
   }, [dialog, dialogAnswered, dialogClosed])
 
   const now = useCurrentTime(
-    Boolean(state.checkpoint || state.attentionPrompt),
+    Boolean(dialog || state.checkpoint || state.attentionPrompt),
   )
+
+  // A missing close event must not trap the student.
+  // Prefer the server deadline, with a recovery grace period.
+  const targetDeadline = Date.parse(
+    targetCheckpoint?.question.closes_at ?? '',
+  )
+  const dialogRecoveryExpired = dialog && !dialogAnswered && (
+    Number.isFinite(targetDeadline)
+      ? now + serverClockOffsetMs >= targetDeadline + 30000
+      : now >= dialogOpenedAt + 90000
+  )
+
+  useEffect(() => {
+    if (!dialogRecoveryExpired || dialogClosed) return
+    if (!closeTeamsDialog()) setDialogCloseFailed(true)
+  }, [dialogRecoveryExpired, dialogClosed])
 
   useDocumentTitle(compact ? undefined : session.title)
 
@@ -445,7 +466,10 @@ export function LiveSessionPanel({
           <p role="status" className="mt-3 text-sm">Use the Teams close button to return to the lecture.</p>
         )}
         {dialog &&
-          (!state.checkpoint ||
+          (dialogCloseFailed ||
+            dialogRecoveryExpired ||
+            state.connection !== 'connected' ||
+            !state.checkpoint ||
             secondsRemaining <= 0 ||
             !['answering', 'submitting', 'rejected'].includes(state.checkpoint.phase)) && (
           <button

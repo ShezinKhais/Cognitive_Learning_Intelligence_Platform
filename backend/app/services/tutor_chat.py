@@ -764,9 +764,12 @@ class TutorExchange:
             if words:
                 language = literal_column("'simple'")
                 index = func.to_tsvector(language, RagChunk.chunk_text)
-                query = func.to_tsquery(language, " | ".join(f"'{word}'" for word in words))
+                query = func.to_tsquery(language, " & ".join(f"'{word}'" for word in words))
                 statement = (
-                    select(RagChunk, literal_column("0.0").label("distance"))
+                    select(
+                        RagChunk,
+                        literal_column(str(RETRIEVAL_MAX_DISTANCE)).label("distance"),
+                    )
                     .where(materials, index.op("@@")(query))
                     .order_by(func.ts_rank(index, query).desc(), RagChunk.chunk_id)
                     .limit(limit)
