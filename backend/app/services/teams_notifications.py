@@ -912,7 +912,6 @@ class TeamsNotifications:
                 log.warning("Teams class summary notification could not reach the Activity feed.")
 
 
-
 async def send_lecturer_activity(
     settings: Settings, chat_id: str, lecturer_id: str, title: str, target: str
 ) -> None:

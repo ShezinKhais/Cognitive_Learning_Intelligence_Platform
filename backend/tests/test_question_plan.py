@@ -326,6 +326,7 @@ async def test_refiled_material_cannot_escape_the_selected_course_boundary(lesso
             await db.execute(delete(Course).where(Course.id == foreign_id))
             await db.commit()
 
+
 async def test_active_session_queue_can_be_reopened_replaced_and_cleared(lesson):
     client, factory, _, _, question, (sid, _) = lesson
     queue = f"/api/v1/sessions/{sid}/question-queue"

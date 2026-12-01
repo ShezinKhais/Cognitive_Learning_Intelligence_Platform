@@ -53,9 +53,11 @@ async def notes_for(
         query = query.where(DiscussionNote.occurred_at >= since)
     if until is not None:
         query = query.where(DiscussionNote.occurred_at <= until)
-    return list(await db.scalars(
-        query.order_by(DiscussionNote.occurred_at, DiscussionNote.note_id).limit(MAX_NOTES)
-    ))
+    return list(
+        await db.scalars(
+            query.order_by(DiscussionNote.occurred_at, DiscussionNote.note_id).limit(MAX_NOTES)
+        )
+    )
 
 
 async def save(

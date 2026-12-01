@@ -67,20 +67,22 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
     if (pending?.context) void pending.context.close().catch(() => {})
   }, [])
 
-  const stop = useCallback((message?: string) => {
-    attempt.current++
-    cancelStarting()
+  const releaseActive = useCallback(() => {
     const item = capture.current
     capture.current = null
     if (item) release(item)
+  }, [release])
+
+  const stop = useCallback((message?: string) => {
+    attempt.current++
+    cancelStarting()
+    releaseActive()
     setPhase('off'); setConfirmed(false); setArmed(false)
     if (message) setError(message)
     refresh.current?.()
-  }, [cancelStarting, release])
+  }, [cancelStarting, releaseActive])
 
   useEffect(() => {
-    // These refs track the latest microphone, not a DOM node mounted by React.
-    const activeCapture = capture
     let stopped = false
     let pending = false
     let statusAbort: AbortController | null = null
@@ -123,11 +125,10 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
       cancelStarting()
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', pagehide)
-      const item = activeCapture.current; activeCapture.current = null
-      if (item) release(item)
+      releaseActive()
     }
     // Capture is tied to this session and must not restart on ordinary renders.
-  }, [path, cancelStarting, release, stop])
+  }, [path, cancelStarting, releaseActive, stop])
 
   async function drain(item: Capture) {
     if (item.working) return

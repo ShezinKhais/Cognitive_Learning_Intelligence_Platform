@@ -1178,6 +1178,7 @@ async def test_checkpoint_review_uses_recorded_wrong_answer_and_source(monkeypat
     assert waiting is not None and not waiting.items
     db.execute.assert_not_awaited()
 
+
 @pytest.mark.parametrize(
     ("question", "expected"),
     [

@@ -195,9 +195,7 @@ _LIVE_CATCH_UP = re.compile(
 def wants_catch_up(question: str, earlier: Sequence[EarlierTurn] = ()) -> bool:
     if _LIVE_CATCH_UP.search(question.replace("’", "'")):
         return True
-    return bool(
-        earlier and names_no_topic(question) and wants_catch_up(earlier[-1].question)
-    )
+    return bool(earlier and names_no_topic(question) and wants_catch_up(earlier[-1].question))
 
 
 async def with_live_catch_up(db: AsyncSession, context: ChatContext) -> ChatContext:
@@ -756,10 +754,13 @@ class TutorExchange:
         if not any(
             row.distance is not None and row.distance <= RETRIEVAL_MAX_DISTANCE for row in rows
         ):
-            words = list(dict.fromkeys(
-                word for word in re.findall(r"[^\W_]+", question.casefold())
-                if len(word) >= 3 and word not in _SEARCH_STOP
-            ))[:12]
+            words = list(
+                dict.fromkeys(
+                    word
+                    for word in re.findall(r"[^\W_]+", question.casefold())
+                    if len(word) >= 3 and word not in _SEARCH_STOP
+                )
+            )[:12]
             if words:
                 language = literal_column("'simple'")
                 index = func.to_tsvector(language, RagChunk.chunk_text)

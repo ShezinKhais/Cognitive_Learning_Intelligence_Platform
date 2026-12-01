@@ -922,17 +922,20 @@ class TestGuardedChat:
 
     async def test_general_guidance_follows_an_inconclusive_lecture_answer(self) -> None:
         harness = Harness()
-        replies = iter((
-            UNSUPPORTED_MARKER,
-            "For general background, start with the simplest input. What would it contain?",
-        ))
+        replies = iter(
+            (
+                UNSUPPORTED_MARKER,
+                "For general background, start with the simplest input. What would it contain?",
+            )
+        )
 
         async def generate(prompt: TutorPrompt) -> AsyncIterator[str]:
             harness.prompts.append(prompt)
             yield next(replies)
 
         events = [
-            e async for e in guarded_chat(
+            e
+            async for e in guarded_chat(
                 request_id="fallback",
                 question="How do I reason about a base case?",
                 open_question=None,
