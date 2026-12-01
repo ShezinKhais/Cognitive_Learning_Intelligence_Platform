@@ -11,6 +11,7 @@ controls, so it is bounded here.
 from __future__ import annotations
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
@@ -37,6 +38,7 @@ class ChatRequest(BaseModel):
     request_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
     question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     source: Literal["materials", "discussion"] = "materials"
+    checkpoint_question_id: UUID | None = None
     discussion_since: AwareDatetime | None = None
     discussion_until: AwareDatetime | None = None
 

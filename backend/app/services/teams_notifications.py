@@ -196,8 +196,10 @@ def checkpoint_dialog_for(activity_value: object, settings: Settings) -> dict | 
         if "questionId" in query or "expiresAt" in query:
             question_id = UUID(query.get("questionId", [""])[0])
             expires_at = float(query.get("expiresAt", [""])[0])
-            if not math.isfinite(expires_at) or expires_at <= time.time():
+            if not math.isfinite(expires_at):
                 return None
+            if expires_at <= time.time():
+                return checkpoint_dialog(panel_url(settings.teams_app_base_url, session_id))
         own = checkpoint_panel_url(settings.teams_app_base_url, session_id, question_id, expires_at)
     except ValueError:
         return None

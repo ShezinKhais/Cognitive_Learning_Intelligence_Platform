@@ -382,7 +382,7 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
           )}
 
           {status === 'active' && (
-            <Link className="inline-block text-sm font-semibold underline" to="/lecturer/materials" target="_blank" rel="noopener">
+            <Link className="inline-block text-sm font-semibold underline" to="/lecturer/materials" target="_blank" rel="noopener" onClick={(event) => openInTeams(event, "Materials")}>
               Create, generate or review upcoming questions
             </Link>
           )}

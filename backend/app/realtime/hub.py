@@ -79,6 +79,7 @@ class Connection:
         self.connected_at = datetime.now(UTC)
         self.panel_seen_at: datetime | None = None
         self.panel_hidden = False
+        self.panel_reported = False
 
     @property
     def channel(self) -> UUID:
@@ -490,6 +491,13 @@ class SessionHub:
             and c.panel_seen_at is not None
             and (now - c.panel_seen_at).total_seconds() <= 15
         }
+
+    def has_only_reported_panels(self, session_id: UUID, user_id: UUID) -> bool:
+        stream = self._streams.get(session_id)
+        if stream is None:
+            return False
+        connections = [c for c in stream.members if c.role is Role.STUDENT and c.user_id == user_id]
+        return bool(connections) and all(c.panel_reported for c in connections)
 
     def panel_is_away(self, session_id: UUID, user_id: UUID) -> bool:
         stream = self._streams.get(session_id)

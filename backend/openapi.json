@@ -1062,6 +1062,18 @@
       },
       "ChatRequest": {
         "properties": {
+          "checkpoint_question_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint Question Id"
+          },
           "discussion_since": {
             "anyOf": [
               {

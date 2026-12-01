@@ -456,9 +456,10 @@ async def prepare_checkpoint_review(
     user_id: UUID,
     request: str,
     open_question_id: UUID | None,
+    checkpoint_question_id: UUID | None = None,
 ) -> RevisionReply | None:
     """Explain the student’s own closed checkpoint from recorded facts."""
-    if not _CHECKPOINT_REVIEW.fullmatch(_normalized(request)):
+    if checkpoint_question_id is None and not _CHECKPOINT_REVIEW.fullmatch(_normalized(request)):
         return None
     if open_question_id is not None:
         return RevisionReply("Wait for the current checkpoint to close, then ask again.")
@@ -477,6 +478,11 @@ async def prepare_checkpoint_review(
                 Student.user_id == user_id,
                 StudentResponse.session_id == session.session_id,
                 StudentResponse.is_correct.is_(False),
+                *(
+                    [StudentResponse.question_id == checkpoint_question_id]
+                    if checkpoint_question_id is not None
+                    else []
+                ),
                 DeliveredQuestion.closed_at.is_not(None),
             )
             .order_by(StudentResponse.submitted_at.desc(), StudentResponse.response_id)

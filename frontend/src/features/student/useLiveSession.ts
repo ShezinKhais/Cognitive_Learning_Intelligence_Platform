@@ -93,7 +93,9 @@ export function useLiveSession(
   initialStatus: SessionStatus,
   initialPaused = false,
   teamsSidePanel = false,
+  checkpointDialog = false,
 ) {
+  const serverClockOffset = useRef(0)
   const [state, dispatch] = useReducer(
     liveSessionReducer,
     initialLiveSessionState(initialStatus, initialPaused),
@@ -194,6 +196,8 @@ export function useLiveSession(
         if (!event) return
 
         if (event.type === 'ready') {
+          const serverTime = Date.parse(event.ts)
+          if (Number.isFinite(serverTime)) serverClockOffset.current = serverTime - Date.now()
           const ready = parseReady(event.data)
 
           if (!ready || ready.session_id !== sessionId) {
@@ -519,7 +523,7 @@ export function useLiveSession(
   useEffect(() => {
     const checkpoint = state.checkpoint
 
-    if (!checkpoint || checkpoint.phase !== 'answering') {
+    if (checkpointDialog || !checkpoint || checkpoint.phase !== 'answering') {
       return
     }
 
@@ -530,7 +534,7 @@ export function useLiveSession(
     if (!Number.isFinite(expiresAt)) return
 
     function expire(): void {
-      if (Date.now() >= expiresAt) {
+      if (Date.now() + serverClockOffset.current >= expiresAt) {
         dispatch({
           type: 'response-window-elapsed',
           questionId: checkpoint!.question.question_id,
@@ -543,7 +547,7 @@ export function useLiveSession(
     const timer = window.setInterval(expire, 250)
 
     return () => window.clearInterval(timer)
-  }, [state.checkpoint])
+  }, [state.checkpoint, checkpointDialog])
 
   useEffect(() => {
     const prompt = state.attentionPrompt
@@ -752,6 +756,7 @@ export function useLiveSession(
 
   return {
     state,
+    serverClockOffsetMs: serverClockOffset.current,
     confirmRoom,
     attentionConsentRejected: state.attentionConsentRejected,
     sendAttention: (value: AttentionSummary) => {

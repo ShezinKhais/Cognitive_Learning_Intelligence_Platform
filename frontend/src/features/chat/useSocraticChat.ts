@@ -66,7 +66,7 @@ export function useSocraticChat(sessionId: string, discussionSince?: string, dis
     }
   }, [sessionId, discussion, historyAttempt])
 
-  const submit = useCallback(async (questionOverride?: string) => {
+  const submit = useCallback(async (questionOverride?: string, checkpointQuestionId?: string) => {
     const question = (questionOverride ?? state.draft).trim()
     if (!question || controller.current || question.length > MAX_CHAT_QUESTION_LENGTH) return
 
@@ -85,6 +85,7 @@ export function useSocraticChat(sessionId: string, discussionSince?: string, dis
         discussionUntil: discussionEnd !== undefined ? new Date(discussionEnd).toISOString() : discussionUntil,
         requestId,
         question,
+        checkpointQuestionId,
         history: historyFor(state.exchanges),
         signal: nextController.signal,
         onEvent: (event) => {

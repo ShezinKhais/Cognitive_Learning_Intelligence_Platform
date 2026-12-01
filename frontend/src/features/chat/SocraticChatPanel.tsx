@@ -32,6 +32,7 @@ export function SocraticChatPanel({
   discussion = false,
   sessionReview = false,
   liveCheckpointReview = false,
+  checkpointQuestionId,
   discussionSince,
   discussionUntil,
   discussionRollingMinutes,
@@ -41,6 +42,7 @@ export function SocraticChatPanel({
   discussion?: boolean
   sessionReview?: boolean
   liveCheckpointReview?: boolean
+  checkpointQuestionId?: string
   discussionSince?: string
   discussionUntil?: string
   discussionRollingMinutes?: number
@@ -127,7 +129,7 @@ export function SocraticChatPanel({
           <button
             type="button"
             disabled={active}
-            onClick={() => void submit('Explain my last incorrect checkpoint answer')}
+            onClick={() => void submit(checkpointQuestionId ? 'Explain my selected checkpoint answer' : 'Explain my last incorrect checkpoint answer', checkpointQuestionId)}
             className="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
           >
             Explain my last incorrect checkpoint answer

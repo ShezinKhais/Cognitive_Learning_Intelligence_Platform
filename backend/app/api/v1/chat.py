@@ -116,7 +116,12 @@ async def session_chat(
         revision = None
         if payload.source == "materials":
             revision = await tutor_chat.prepare_checkpoint_review(
-                db, live, principal.user_id, payload.question, open_question_id
+                db,
+                live,
+                principal.user_id,
+                payload.question,
+                open_question_id,
+                payload.checkpoint_question_id,
             )
             if revision is None and live.status == SessionStatus.ENDED.value:
                 revision = await tutor_chat.prepare_revision(

@@ -174,7 +174,7 @@ Once a session starts, the classroom delivers an approved question every 15 to 2
 (`CHECKPOINT_INTERVAL_MIN_SECONDS`, `CHECKPOINT_INTERVAL_MAX_SECONDS`), or when the
 lecturer sends one manually. Easy, medium and hard questions allow 25, 35 and 45 seconds,
 respectively. A lecturer can set a class-wide window, and a deployment can set its
-own default with `CHECKPOINT_RESPONSE_WINDOW_SECONDS`. The timer pauses with the class, and a student who
+own default with `CHECKPOINT_RESPONSE_WINDOW_SECONDS`. Remove this variable from existing environment files to enable difficulty-based defaults. Pausing the class pauses the next-checkpoint countdown; an already-open question retains its response window. A student who
 joins late is shown the question that is open.
 
 ### Phase 4 - Classification and feedback

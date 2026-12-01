@@ -1415,7 +1415,8 @@ class Classroom:
             if (
                 ai.refocus_nudges
                 and (
-                    self._hub.panel_is_away(live.session_id, user_id)
+                    not self._hub.has_only_reported_panels(live.session_id, user_id)
+                    or self._hub.panel_is_away(live.session_id, user_id)
                     or live.attention.missed_last_checkpoint(user_id)
                 )
                 and needed > 0
@@ -1523,7 +1524,8 @@ class Classroom:
             if (
                 ai.refocus_nudges
                 and (
-                    scored.user_id not in answered
+                    not self._hub.has_only_reported_panels(live.session_id, scored.user_id)
+                    or scored.user_id not in answered
                     or self._hub.panel_is_away(live.session_id, scored.user_id)
                 )
                 and should_send_dynamic_prompt(scored.engagement)

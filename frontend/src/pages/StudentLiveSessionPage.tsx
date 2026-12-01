@@ -114,6 +114,7 @@ export function LiveSessionPanel({
   clip?: boolean
 }) {
   const [activeView, setActiveView] = useState<'class' | 'chat'>('class')
+  const [reviewQuestionId, setReviewQuestionId] = useState<string | undefined>()
   const tabs = useRef<HTMLDivElement>(null)
   const returningToClass = useRef(false)
   useEffect(() => {
@@ -125,6 +126,7 @@ export function LiveSessionPanel({
   const teams = useTeams()
   const {
     state,
+    serverClockOffsetMs,
     selectOption,
     setFreeText,
     submitAnswer,
@@ -133,25 +135,29 @@ export function LiveSessionPanel({
     sendAttention,
     attentionConsentRejected,
     confirmRoom,
-  } = useLiveSession(session.id, session.status, session.paused ?? false, clip)
+  } = useLiveSession(session.id, session.status, session.paused ?? false, clip && !dialog, dialog)
 
   const dialogQuery = dialog ? new URLSearchParams(window.location.search) : null
   const dialogQuestion = dialogQuery?.get('questionId')
-  const expiresAt = Number(dialogQuery?.get('expiresAt') ?? 0) * 1000
   const shown = state.checkpoint
   const completed = state.completedCheckpoint
   const dialogAnswered = Boolean(
     (shown?.phase === 'submitted' && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
     (completed?.phase === 'submitted' && (!dialogQuestion || completed.question.question_id === dialogQuestion)),
   )
-  const dialogDeadline = expiresAt || Date.parse(shown?.question.closes_at ?? '')
+  const dialogClosed = Boolean(
+    (shown?.closed && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
+    (completed?.closed && (!dialogQuestion || completed.question.question_id === dialogQuestion)) ||
+    state.sessionStatus === 'ended' || state.sessionStatus === 'cancelled',
+  )
+  const [dialogCloseFailed, setDialogCloseFailed] = useState(false)
   useEffect(() => {
-    if (!dialog) return
-    const delay = dialogAnswered ? 8000 : dialogDeadline - Date.now()
-    if (!Number.isFinite(delay)) return
-    const timer = window.setTimeout(closeTeamsDialog, Math.max(0, delay))
+    if (!dialog || (!dialogAnswered && !dialogClosed)) return
+    const timer = window.setTimeout(() => {
+      if (!closeTeamsDialog()) setDialogCloseFailed(true)
+    }, dialogAnswered ? 8000 : 0)
     return () => window.clearTimeout(timer)
-  }, [dialog, dialogAnswered, dialogDeadline])
+  }, [dialog, dialogAnswered, dialogClosed])
 
   const now = useCurrentTime(
     Boolean(state.checkpoint || state.attentionPrompt),
@@ -182,7 +188,7 @@ export function LiveSessionPanel({
   const secondsRemaining = state.checkpoint
     ? remainingResponseSeconds(
         state.checkpoint.question.closes_at,
-        now,
+        now + serverClockOffsetMs,
       )
     : 0
 
@@ -278,6 +284,11 @@ export function LiveSessionPanel({
         </Reveal>
 
         {!finished && <ConnectionNotice status={state.connection} />}
+        {clip && !dialog && LOCAL_ATTENTION_ENABLED && !finished && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Optional sensing is off in this compact panel. Use the main app to manage camera and microphone indicators.
+          </p>
+        )}
 
         {LOCAL_ATTENTION_ENABLED && !dialog && !clip && teams.context?.mobile && (
           <p className="mt-5 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
@@ -285,9 +296,8 @@ export function LiveSessionPanel({
             here. Checkpoints and the tutor work as usual. Join from Teams on a computer to use them.
           </p>
         )}
-        {LOCAL_ATTENTION_ENABLED && !dialog && !teams.context?.mobile && (state.ai.engagement_estimates ? (
+        {LOCAL_ATTENTION_ENABLED && !dialog && !clip && !teams.context?.mobile && (state.ai.engagement_estimates ? (
           <AttentionControls key={`attention-${session.id}`} onSignal={sendAttention}
-            showControls={!clip}
             consentRejected={attentionConsentRejected}
             enabled={state.connection === 'connected' && state.sessionStatus === 'active' && !state.paused} />
         ) : !finished && !clip && (
@@ -386,6 +396,7 @@ export function LiveSessionPanel({
                   <CheckpointCard
                     checkpoint={state.checkpoint}
                     secondsRemaining={secondsRemaining}
+                    serverAuthoritative={dialog}
                     connected={state.connection === 'connected'}
                     onSelectOption={selectOption}
                     onSetFreeText={setFreeText}
@@ -400,7 +411,10 @@ export function LiveSessionPanel({
                     />
                     {assistant && !dialog && state.completedCheckpoint.feedback?.correct === false && (
                       <button type="button" className={buttonStyles({ intent: 'secondary', className: 'mt-3' })}
-                        onClick={() => setActiveView('chat')}>
+                        onClick={() => {
+                          setReviewQuestionId(state.completedCheckpoint?.question.question_id)
+                          setActiveView('chat')
+                        }}>
                         Review this answer with the tutor
                       </button>
                     )}
@@ -418,7 +432,7 @@ export function LiveSessionPanel({
         </section>
         </Reveal>
 
-        {!dialog && !clip && (
+        {!dialog && (
           <div hidden={assistant && activeView === 'chat'}>
             <DiscussionPanel
               key={`discussion-${session.id}`}
@@ -426,6 +440,9 @@ export function LiveSessionPanel({
               chatEnabled={assistant}
             />
           </div>
+        )}
+        {dialogCloseFailed && (
+          <p role="status" className="mt-3 text-sm">Use the Teams close button to return to the lecture.</p>
         )}
         {dialog &&
           (!state.checkpoint ||
@@ -460,6 +477,7 @@ export function LiveSessionPanel({
               sessionId={session.id}
               compact={compact}
               liveCheckpointReview
+              checkpointQuestionId={reviewQuestionId}
             />
           </div>
         )}
@@ -552,6 +570,7 @@ function CompletedCheckpointCard({
 function CheckpointCard({
   checkpoint,
   secondsRemaining,
+  serverAuthoritative = false,
   connected,
   onSelectOption,
   onSetFreeText,
@@ -559,6 +578,7 @@ function CheckpointCard({
 }: {
   checkpoint: CheckpointState
   secondsRemaining: number
+  serverAuthoritative?: boolean
   connected: boolean
   onSelectOption: (option: number) => void
   onSetFreeText: (value: string) => void
@@ -568,7 +588,7 @@ function CheckpointCard({
 
   const editable =
     connected &&
-    secondsRemaining > 0 &&
+    (serverAuthoritative || secondsRemaining > 0) &&
     !checkpoint.closed &&
     (
       checkpoint.phase === 'answering' ||

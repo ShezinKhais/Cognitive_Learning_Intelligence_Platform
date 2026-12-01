@@ -431,6 +431,7 @@ async def session_socket(
 
             if isinstance(payload, PanelVisibilityPayload):
                 if session_id is not None and role is Role.STUDENT:
+                    connection.panel_reported = True
                     connection.panel_seen_at = datetime.now(UTC) if payload.visible else None
                     connection.panel_hidden = not payload.visible
                 continue

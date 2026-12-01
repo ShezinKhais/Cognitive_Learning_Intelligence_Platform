@@ -939,4 +939,6 @@ def test_checkpoint_dialog_keeps_the_question_and_expiry_from_its_card() -> None
     action["data"]["target"] = module.checkpoint_panel_url(
         settings.teams_app_base_url, session_id, question_id, time.time() - 1
     )
-    assert checkpoint_dialog_for(action, settings) is None
+    assert checkpoint_dialog_for(action, settings)["task"]["value"]["url"] == module.panel_url(
+        settings.teams_app_base_url, session_id
+    )
