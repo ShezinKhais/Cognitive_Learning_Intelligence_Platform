@@ -40,9 +40,9 @@ progress; **lecturers**, who prepare material and run the live class; and
 
 | Material | Where |
 |---|---|
-| Explainer film (2:27, with English captions) | [clip-explainer.mp4](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/blob/Shezin-Showcase-Site/showcase/assets/clip-explainer.mp4) · [captions](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/blob/Shezin-Showcase-Site/showcase/assets/clip-explainer.vtt) |
+| Explainer film (2:27, with English captions) | [clip-explainer.mp4](showcase/assets/clip-explainer.mp4) · [captions](showcase/assets/clip-explainer.vtt) |
 | Poster (850 × 2000 mm) | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
-| Showcase website: product tour, both films, a checkpoint to run as the lecturer and the camera demo | [Source and local preview](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/tree/Shezin-Showcase-Site/showcase) |
+| Showcase website: product tour, both films, a checkpoint to run as the lecturer and the camera demo | [Source and local preview](showcase/) |
 | Informational website and user guides | [site/](site/README.md) · [Word guide](site/clip-user-guide.docx) |
 | Figma prototype of the student meeting helper | [Figma](https://www.figma.com/make/jo2GCIds0CExSKltEoG5tZ/Student-Meeting-Helper) |
 
