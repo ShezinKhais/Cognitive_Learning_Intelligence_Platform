@@ -576,7 +576,7 @@ rather than a component, so every phase ends with something that runs end to end
 | 5 | AI intelligence layer: free-text classification, Socratic chatbot | Done |
 | 6 | Attention signals and breakout groups | Done |
 | 7 | Reporting, retention and governance | Done |
-| 8 | Hardening, load testing and delivery | In progress: release acceptance in the real tenant (#234, #239) and load on target hardware (#254) are done; the submission documents (#257) and the consolidated test plan (#175) remain |
+| 8 | Hardening, load testing and delivery | In progress: the submission documents (#257) and the consolidated test plan (#175) remain. Release acceptance in the real tenant (#234, #239) and load on target hardware (#254) were closed as not planned |
 
 ![Project timeline](docs/images/gantt.png)
 
