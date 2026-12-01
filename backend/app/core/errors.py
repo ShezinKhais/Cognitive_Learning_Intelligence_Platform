@@ -94,25 +94,6 @@ class ServiceUnavailableError(ClipError):
     code = "SERVICE_UNAVAILABLE"
 
 
-class NotImplementedYetError(ClipError):
-    """A route whose contract is frozen but whose owner has not built it yet.
-
-    Expected during development, so it logs a single line rather than a stack
-    trace. Most routes are stubs right now and tracebacks would drown the log.
-    """
-
-    status_code = status.HTTP_501_NOT_IMPLEMENTED
-    code = "NOT_IMPLEMENTED"
-    log_traceback = False
-
-
-def not_implemented(owner: str, phase: str) -> NotImplementedYetError:
-    return NotImplementedYetError(
-        f"Not implemented yet. Owner: {owner}, scheduled for {phase}.",
-        {"owner": owner, "phase": phase},
-    )
-
-
 def _envelope(request: Request, code: str, message: str, detail: dict[str, Any]) -> dict:
     return {
         "error": {"code": code, "message": message, "detail": detail},

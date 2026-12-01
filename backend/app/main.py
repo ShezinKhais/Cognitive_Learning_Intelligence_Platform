@@ -175,11 +175,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="C.L.I.P API",
-        description=(
-            "Cognitive Learning Intelligence Platform.\n\n"
-            "Routes returning 501 have a frozen contract but no implementation yet; "
-            "the response body names the owning workstream."
-        ),
+        description="Cognitive Learning Intelligence Platform.",
         version="0.1.0",
         lifespan=lifespan,
         openapi_url=f"{API_V1}/openapi.json" if expose_docs else None,
