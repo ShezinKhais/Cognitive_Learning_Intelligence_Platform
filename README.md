@@ -40,7 +40,7 @@ progress; **lecturers**, who prepare material and run the live class; and
 
 | Material | Where |
 |---|---|
-| Explainer film (2:27, with English captions) | [site/clip-explainer.mp4](site/clip-explainer.mp4) · [captions](site/clip-explainer.srt) |
+| Explainer film (2:27, with English captions) | [clip-explainer.mp4](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/blob/Shezin-Showcase-Site/showcase/assets/clip-explainer.mp4) · [captions](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/blob/Shezin-Showcase-Site/showcase/assets/clip-explainer.vtt) |
 | Poster (850 × 2000 mm) | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
 | Showcase website: product tour, both films, a checkpoint to run as the lecturer and the camera demo | [Source and local preview](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/tree/Shezin-Showcase-Site/showcase) |
 | Informational website and user guides | [site/](site/README.md) · [Word guide](site/clip-user-guide.docx) |
