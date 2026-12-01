@@ -1132,3 +1132,48 @@ async def test_a_student_cannot_ask_when_the_lecturer_turned_the_assistant_off(
     assert refused.status_code == 403
     assert refused.json()["error"]["detail"]["reason"] == "learning_assistant_off"
     assert tutor.model.embedded == []
+
+
+async def test_checkpoint_review_uses_recorded_wrong_answer_and_source(monkeypatch) -> None:
+    user_id = uuid4()
+    session = SimpleNamespace(
+        session_id=uuid4(), title="Data structures", start_time=datetime.now(UTC)
+    )
+    response = SimpleNamespace(free_text=None, selected_option=1)
+    question = SimpleNamespace(
+        question_text="What stops recursion?",
+        options=["Base case", "Stack frame"],
+        correct_option=0,
+        question_type="mcq",
+        interaction=None,
+        topic="Recursion",
+        source_excerpt="A base case stops the recursion.",
+    )
+    db = AsyncMock()
+    db.execute.return_value = SimpleNamespace(first=lambda: (response, question))
+    source = SimpleNamespace(match="excerpt")
+    monkeypatch.setattr(
+        tutor_chat.student_review,
+        "question_sources",
+        AsyncMock(return_value=SimpleNamespace(items=[source])),
+    )
+
+    reply = await tutor_chat.prepare_checkpoint_review(
+        db, session, user_id, "What was wrong with my answer?", None
+    )
+
+    assert reply is not None
+    [item] = reply.items
+    assert item.source is source
+    assert "Stack frame" in item.reason and "Base case" in item.reason
+    assert "A base case stops the recursion." in item.reason
+    select_answers = db.execute.await_args.args[0]
+    assert "delivered_question.closed_at IS NOT NULL" in str(select_answers)
+    assert user_id in select_answers.compile().params.values()
+
+    db.execute.reset_mock()
+    waiting = await tutor_chat.prepare_checkpoint_review(
+        db, session, user_id, "Explain my last incorrect checkpoint answer", uuid4()
+    )
+    assert waiting is not None and not waiting.items
+    db.execute.assert_not_awaited()

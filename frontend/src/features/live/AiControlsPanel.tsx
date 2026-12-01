@@ -234,7 +234,7 @@ function PacingForm({
           <input
             id={`${id}-answer`}
             inputMode="numeric"
-            placeholder="30"
+            placeholder="By difficulty"
             value={seconds}
             disabled={disabled}
             onChange={(event) => setSeconds(event.target.value)}
@@ -242,6 +242,10 @@ function PacingForm({
           />
         </label>
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Default answer windows are 25 seconds for easy, 35 for medium and 45 for hard.
+        Enter seconds to override the window for this class.
+      </p>
       {problem && (
         <p role="alert" className="mt-1.5 text-xs text-critical">
           {problem}

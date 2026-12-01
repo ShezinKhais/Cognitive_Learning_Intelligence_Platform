@@ -31,6 +31,7 @@ export function SocraticChatPanel({
   compact = false,
   discussion = false,
   sessionReview = false,
+  liveCheckpointReview = false,
   discussionSince,
   discussionUntil,
   discussionRollingMinutes,
@@ -39,6 +40,7 @@ export function SocraticChatPanel({
   compact?: boolean
   discussion?: boolean
   sessionReview?: boolean
+  liveCheckpointReview?: boolean
   discussionSince?: string
   discussionUntil?: string
   discussionRollingMinutes?: number
@@ -121,6 +123,16 @@ export function SocraticChatPanel({
           </p>
         )}
         {historyOpen && <StudentChatHistoryManager />}
+        {liveCheckpointReview && (
+          <button
+            type="button"
+            disabled={active}
+            onClick={() => void submit('Explain my last incorrect checkpoint answer')}
+            className="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+          >
+            Explain my last incorrect checkpoint answer
+          </button>
+        )}
         {sessionReview && !discussion && (
           <button
             type="button"

@@ -77,6 +77,8 @@ class Connection:
         # Only students count towards the respondents a question expects.
         self.role = role
         self.connected_at = datetime.now(UTC)
+        self.panel_seen_at: datetime | None = None
+        self.panel_hidden = False
 
     @property
     def channel(self) -> UUID:
@@ -474,6 +476,28 @@ class SessionHub:
         if stream is None:
             return set()
         return {c.user_id for c in stream.members if c.role is Role.STUDENT}
+
+    def visible_panels(self, session_id: UUID) -> set[UUID]:
+        """Student side panels with a recent visible heartbeat."""
+        stream = self._streams.get(session_id)
+        if stream is None:
+            return set()
+        now = datetime.now(UTC)
+        return {
+            c.user_id
+            for c in stream.members
+            if c.role is Role.STUDENT
+            and c.panel_seen_at is not None
+            and (now - c.panel_seen_at).total_seconds() <= 15
+        }
+
+    def panel_is_away(self, session_id: UUID, user_id: UUID) -> bool:
+        stream = self._streams.get(session_id)
+        return (
+            stream is not None
+            and any(c.user_id == user_id and c.panel_hidden for c in stream.members)
+            and user_id not in self.visible_panels(session_id)
+        )
 
     def staff_ids(self, session_id: UUID) -> set[UUID]:
         """The lecturers and admins connected to a session."""

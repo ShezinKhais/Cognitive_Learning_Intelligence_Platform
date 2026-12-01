@@ -367,6 +367,9 @@ Each object must have exactly these keys:
   "options": exactly 4 answer strings, all different
   "correct_option": the index of the correct answer, counting from 0.
                     The first option is 0 and the last is 3. Never use 4.
+  "difficulty": "easy", "medium", or "hard", based on reading length and reasoning.
+                Easy is brief recall, medium applies one idea, and hard compares
+                ideas or needs several steps. Consider the time to read all options.
   "topic": a short topic label
   "source_slide": the page number of the excerpt you used
   "source_excerpt": the sentence from that excerpt the answer comes from,
@@ -379,6 +382,7 @@ Example of the exact format required:
     "prompt": "What is frozen during transfer learning?",
     "options": ["The base layers", "The output layer", "The dataset", "The optimiser"],
     "correct_option": 0,
+    "difficulty": "easy",
     "topic": "Transfer learning",
     "source_slide": 3,
     "source_excerpt": "The base layers are frozen"
@@ -408,6 +412,9 @@ Each object must have exactly these keys:
                       what the excerpt says
   "key_points": 2 to 4 short statements, each one thing a full answer must
                 say, all taken from the excerpt
+  "difficulty": "easy", "medium", or "hard", based on reading and response length
+                and reasoning. Easy is brief recall, medium explains one idea, and
+                hard needs comparison or several reasoning steps.
   "topic": a short topic label
   "source_slide": the page number of the excerpt you used
   "source_excerpt": the sentence from that excerpt the answer comes from,
@@ -420,6 +427,7 @@ Example of the exact format required:
     "prompt": "What happens to the base layers during transfer learning, and why?",
     "reference_answer": "The base layers are frozen, so their weights do not change in training.",
     "key_points": ["The base layers are frozen", "Their weights do not change during training"],
+    "difficulty": "medium",
     "topic": "Transfer learning",
     "source_slide": 3,
     "source_excerpt": "The base layers are frozen so their weights do not change during training"

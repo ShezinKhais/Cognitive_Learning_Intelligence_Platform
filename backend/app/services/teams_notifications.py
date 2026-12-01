@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
@@ -40,6 +41,7 @@ from app.models.teams_meeting_link import MAX_TEAMS_MEETING_ID_LENGTH, TeamsMeet
 from app.models.teams_meeting_reference import TeamsMeetingReference
 from app.models.teams_user_mapping import TeamsUserMapping
 from app.models.user import User
+from app.realtime.hub import hub
 from app.schemas.meetings import (
     TeamsActivity,
     activity_meeting_id,
@@ -84,6 +86,18 @@ def panel_url(base: str, session_id: UUID, path: str = "/teams/meeting") -> str:
         raise ValueError("TEAMS_APP_BASE_URL must be a public HTTPS origin")
     query = urlencode({"sessionId": str(session_id)})
     return f"{parsed.scheme}://{parsed.netloc}{path}?{query}"
+
+
+def checkpoint_panel_url(
+    base: str,
+    session_id: UUID,
+    question_id: UUID | None = None,
+    expires_at: float | None = None,
+) -> str:
+    target = panel_url(base, session_id)
+    if question_id is not None and expires_at is not None:
+        target += "&" + urlencode({"questionId": str(question_id), "expiresAt": expires_at})
+    return target + "&view=dialog"
 
 
 def class_setup_url(base: str, meeting_id: str) -> str:
@@ -176,8 +190,15 @@ def checkpoint_dialog_for(activity_value: object, settings: Settings) -> dict | 
     if not isinstance(target, str):
         return None
     try:
-        session_id = UUID(parse_qs(urlsplit(target).query).get("sessionId", [""])[0])
-        own = panel_url(settings.teams_app_base_url, session_id) + "&view=dialog"
+        query = parse_qs(urlsplit(target).query)
+        session_id = UUID(query.get("sessionId", [""])[0])
+        question_id, expires_at = None, None
+        if "questionId" in query or "expiresAt" in query:
+            question_id = UUID(query.get("questionId", [""])[0])
+            expires_at = float(query.get("expiresAt", [""])[0])
+            if not math.isfinite(expires_at) or expires_at <= time.time():
+                return None
+        own = checkpoint_panel_url(settings.teams_app_base_url, session_id, question_id, expires_at)
     except ValueError:
         return None
     return checkpoint_dialog(own)
@@ -548,7 +569,9 @@ class TeamsNotifications:
     async def send(self, notice: CheckpointNotice, settings: Settings) -> None:
         if not settings.teams_configured:
             return
-        dialog_target = panel_url(settings.teams_app_base_url, notice.session_id) + "&view=dialog"
+        dialog_target = checkpoint_panel_url(
+            settings.teams_app_base_url, notice.session_id, notice.question_id, notice.closes_at
+        )
         async with get_session_factory()() as db:
             row = (
                 await db.execute(
@@ -587,6 +610,7 @@ class TeamsNotifications:
                             Student.student_id.in_(students_on(session.course_id)),
                             User.role == "student",
                             User.active.is_(True),
+                            TeamsUserMapping.user_id.not_in(hub.visible_panels(notice.session_id)),
                         )
                     )
                 ).all()
@@ -810,7 +834,9 @@ class TeamsNotifications:
                     await db.scalars(
                         select(TeamsUserMapping.teams_user_id).where(
                             TeamsUserMapping.tenant_id == settings.tenant_id,
-                            TeamsUserMapping.user_id.in_(notice.user_ids),
+                            TeamsUserMapping.user_id.in_(
+                                notice.user_ids - hub.visible_panels(notice.session_id)
+                            ),
                         )
                     )
                 ).all()
@@ -832,7 +858,12 @@ class TeamsNotifications:
                 meeting_id,
                 recipients,
                 title=f"Last call: {seconds_left(notice.closes_at)} seconds left on the checkpoint",
-                url=panel_url(settings.teams_app_base_url, notice.session_id) + "&view=dialog",
+                url=checkpoint_panel_url(
+                    settings.teams_app_base_url,
+                    notice.session_id,
+                    notice.question_id,
+                    notice.closes_at,
+                ),
                 closes_at=notice.closes_at,
                 **CHECKPOINT_DIALOG,
             )

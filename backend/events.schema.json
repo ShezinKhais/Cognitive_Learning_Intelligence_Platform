@@ -122,6 +122,19 @@
       "title": "AuthPayload",
       "type": "object"
     },
+    "panel.visibility": {
+      "properties": {
+        "visible": {
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visible"
+      ],
+      "title": "PanelVisibilityPayload",
+      "type": "object"
+    },
     "ping": null,
     "prompt.ack": {
       "properties": {
@@ -227,7 +240,8 @@
             "answer.submit",
             "prompt.ack",
             "signal.attention",
-            "room.confirm"
+            "room.confirm",
+            "panel.visibility"
           ],
           "title": "ClientEventType",
           "type": "string"

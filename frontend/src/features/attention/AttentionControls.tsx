@@ -12,8 +12,9 @@ import type { AttentionSummary, FaceObservation } from './signals'
 type Sensor = 'camera' | 'microphone'
 const unknownFace: FaceObservation = { face: null, forward: null, head: 'unavailable' }
 
-export function AttentionControls({ enabled, onSignal, consentRejected }: {
+export function AttentionControls({ enabled, onSignal, consentRejected, showControls = true }: {
   enabled: boolean
+  showControls?: boolean
   onSignal: (value: AttentionSummary) => boolean
   consentRejected: number
 }) {
@@ -273,6 +274,8 @@ export function AttentionControls({ enabled, onSignal, consentRejected }: {
     if (savedConsent.camera) void enable('camera')
     if (savedConsent.microphone) void enable('microphone')
   }
+  if (!showControls) return null
+
   return (
     <section aria-label="Optional local indicators"
       className="mt-5 rounded-xl border border-border bg-card px-4 py-3 shadow-[var(--shadow-card)]">

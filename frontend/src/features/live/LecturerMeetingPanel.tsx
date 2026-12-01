@@ -8,6 +8,7 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Panel, Tag } from '../../components/ui/primitives'
 import { useDocumentTitle } from '../../components/ui/useDocumentTitle'
 import { panelLinks } from '../../teams/lecturerMeeting'
+import { Link } from 'react-router'
 import { openInTeamsDialog } from '../../teams/teamsClient'
 import { statusLabel, statusTone } from '../sessions/format'
 import { getSession, listAllResponses, type SessionSummary } from '../sessions/sessionsApi'
@@ -380,6 +381,11 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
             </p>
           )}
 
+          {status === 'active' && (
+            <Link className="inline-block text-sm font-semibold underline" to="/lecturer/materials" target="_blank" rel="noopener">
+              Create, generate or review upcoming questions
+            </Link>
+          )}
           {status === 'prepared' && <LessonQuestionPlan key={sessionId} sessionId={sessionId} onSaved={() => void checkReadiness()} onPendingChange={setLessonPlanPending} />}
 
           {actionError && (

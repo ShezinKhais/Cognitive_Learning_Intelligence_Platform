@@ -92,6 +92,7 @@ class ClientEventType(StrEnum):
     PROMPT_ACK = "prompt.ack"
     SIGNAL_ATTENTION = "signal.attention"
     ROOM_CONFIRM = "room.confirm"
+    PANEL_VISIBILITY = "panel.visibility"
 
 
 class ServerEventType(StrEnum):
@@ -446,6 +447,10 @@ class ServerEvent(BaseModel):
 # Every event type maps to the model describing its `data`. None means the event
 # carries no payload. A test asserts this covers both enums, so an event cannot
 # be declared without also declaring its shape.
+class PanelVisibilityPayload(BaseModel):
+    visible: bool
+
+
 CLIENT_PAYLOADS: dict[ClientEventType, type[BaseModel] | None] = {
     ClientEventType.AUTH: AuthPayload,
     ClientEventType.PING: None,
@@ -453,6 +458,7 @@ CLIENT_PAYLOADS: dict[ClientEventType, type[BaseModel] | None] = {
     ClientEventType.PROMPT_ACK: PromptAckPayload,
     ClientEventType.SIGNAL_ATTENTION: AttentionSignalPayload,
     ClientEventType.ROOM_CONFIRM: RoomConfirmPayload,
+    ClientEventType.PANEL_VISIBILITY: PanelVisibilityPayload,
 }
 
 

@@ -117,3 +117,25 @@ async def test_manual_delivery_does_not_require_transcript(monkeypatch):
         assert len(socket.of(ServerEventType.QUESTION_DELIVERED)) == 1
     finally:
         await room.shutdown()
+
+
+@pytest.mark.parametrize(("level", "seconds"), [("easy", 25), ("medium", 35), ("hard", 45)])
+async def test_default_checkpoint_window_depends_on_question_difficulty(
+    monkeypatch, level, seconds
+):
+    from app.core.config import Settings
+
+    room, events = make_room()
+    monkeypatch.setattr(room, "_settings", lambda: Settings(_env_file=None))
+    row = make_row()
+    socket, _ = await join_as(events, row.session_id, Role.STUDENT)
+    question = StagedQuestion(question_text="What are enzymes?")
+    question.difficulty = level
+    FakeRepository.staged.append(question)
+    try:
+        room.activate(row.session_id)
+        await room.deliver(FakeDb(), row)
+        [delivered] = socket.of(ServerEventType.QUESTION_DELIVERED)
+        assert delivered["data"]["window_seconds"] == seconds
+    finally:
+        await room.shutdown()

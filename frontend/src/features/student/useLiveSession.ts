@@ -92,6 +92,7 @@ export function useLiveSession(
   sessionId: string,
   initialStatus: SessionStatus,
   initialPaused = false,
+  teamsSidePanel = false,
 ) {
   const [state, dispatch] = useReducer(
     liveSessionReducer,
@@ -587,6 +588,28 @@ export function useLiveSession(
       window.clearTimeout(timer)
     }
   }, [state.checkpoint])
+
+  useEffect(() => {
+    if (!teamsSidePanel || state.connection !== 'connected') return
+    function report(visible = !document.hidden) {
+      const socket = socketRef.current
+      if (socket?.readyState === WebSocket.OPEN && readyRef.current) {
+        socket.send(JSON.stringify({ type: 'panel.visibility', data: { visible } }))
+      }
+    }
+    const update = () => report()
+    const hide = () => report(false)
+    report()
+    const timer = window.setInterval(update, 5000)
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('pagehide', hide)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('pagehide', hide)
+      hide()
+    }
+  }, [teamsSidePanel, state.connection])
 
   const send = useCallback(
     (

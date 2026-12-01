@@ -47,9 +47,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings, get_settings
 from app.core.database import get_session_factory
 from app.core.errors import ConflictError, PermissionError_, RateLimitedError
+from app.models.delivered_question import DeliveredQuestion
 from app.models.question import Question
 from app.models.rag_chunk import RagChunk
 from app.models.session import Session
+from app.models.student import Student
+from app.models.student_response import StudentResponse
 from app.repositories.session_repository import SessionRepository
 from app.schemas.content import MaterialStatus
 from app.services import student_review
@@ -437,6 +440,77 @@ class RevisionReply:
     text: str
     subjects: tuple[str, ...] = ()
     items: Sequence[RevisionItem] = ()
+
+
+_CHECKPOINT_REVIEW = re.compile(
+    r"(?:what (?:was|is) wrong with my answer|why (?:was|is) my answer (?:wrong|incorrect)|"
+    r"(?:explain|review) my (?:last |latest |most recent )?(?:incorrect |wrong )?"
+    r"(?:checkpoint )?answer)"
+    r"(?: to (?:the |my )?(?:last |latest )?(?:checkpoint|question))?(?: please)?"
+)
+
+
+async def prepare_checkpoint_review(
+    db: AsyncSession,
+    session: Session,
+    user_id: UUID,
+    request: str,
+    open_question_id: UUID | None,
+) -> RevisionReply | None:
+    """Explain the student’s own closed checkpoint from recorded facts."""
+    if not _CHECKPOINT_REVIEW.fullmatch(_normalized(request)):
+        return None
+    if open_question_id is not None:
+        return RevisionReply("Wait for the current checkpoint to close, then ask again.")
+    row = (
+        await db.execute(
+            select(StudentResponse, Question)
+            .select_from(StudentResponse)
+            .join(Student, Student.student_id == StudentResponse.student_id)
+            .join(Question, Question.question_id == StudentResponse.question_id)
+            .join(
+                DeliveredQuestion,
+                (DeliveredQuestion.session_id == StudentResponse.session_id)
+                & (DeliveredQuestion.question_id == StudentResponse.question_id),
+            )
+            .where(
+                Student.user_id == user_id,
+                StudentResponse.session_id == session.session_id,
+                StudentResponse.is_correct.is_(False),
+                DeliveredQuestion.closed_at.is_not(None),
+            )
+            .order_by(StudentResponse.submitted_at.desc(), StudentResponse.response_id)
+            .limit(1)
+        )
+    ).first()
+    if row is None:
+        return RevisionReply("I couldn't find a marked incorrect answer in this class yet.")
+    response, question = row
+    sources = await student_review.question_sources(db, session, question)
+    source = next((item for item in sources.items if item.match == "excerpt"), None)
+    source = source or next(iter(sources.items), None)
+    given = " ".join(student_review.answer_text(response, question).split())[:240]
+    expected = " ".join((student_review.correct_answer(question) or "").split())[:240]
+    reason = f"You answered: {given}."
+    if expected:
+        reason += f" The expected answer was: {expected}."
+    if question.source_excerpt:
+        excerpt = " ".join(question.source_excerpt.split())[:320]
+        reason += f" Compare your answer with this point from the lecture: “{excerpt}”"
+    return RevisionReply(
+        "Here’s your most recent incorrect checkpoint answer from this class.",
+        items=(
+            RevisionItem(
+                session.session_id,
+                session.title or "Live class",
+                session.start_time.date(),
+                question.question_text,
+                question.topic,
+                reason,
+                source,
+            ),
+        ),
+    )
 
 
 async def prepare_revision(

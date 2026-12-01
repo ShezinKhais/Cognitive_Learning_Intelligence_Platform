@@ -739,6 +739,12 @@ export default function LecturerLiveSessionPage() {
 
             {sessionState?.status === 'prepared' && sessionId && <LessonQuestionPlan key={sessionId} sessionId={sessionId} onSaved={() => void refreshReadiness()} onPendingChange={setLessonPlanPending} />}
 
+            {sessionState?.status === 'active' && (
+              <Link className="mt-3 inline-block text-sm font-semibold underline" to="/lecturer/materials" target="_blank" rel="noopener">
+                Create, generate or review upcoming questions
+              </Link>
+            )}
+
             {actionError && (
               <div
                 role="alert"

@@ -8,7 +8,8 @@ rather than start a second repository for the same table.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from collections.abc import Callable
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -204,6 +205,7 @@ class SessionRepository:
         delivered_at: datetime,
         closes_at: datetime,
         window_seconds: int,
+        choose_window: Callable[[Question], timedelta] | None = None,
     ) -> Question | None:
         """Deliver the next deliverable question, or the named one: mark it
         delivered and record the delivery, in the caller's transaction.
@@ -230,6 +232,10 @@ class SessionRepository:
         question = (await self.session.execute(query)).scalar_one_or_none()
         if question is None:
             return None
+        if choose_window is not None:
+            window = choose_window(question)
+            window_seconds = int(window.total_seconds())
+            closes_at = delivered_at + window
         question.session_id = live.session_id
         question.status = QuestionStatus.DELIVERED.value
         await self.session.flush()

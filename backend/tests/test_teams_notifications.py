@@ -925,3 +925,18 @@ async def test_a_last_call_pops_the_checkpoint_up_for_those_still_to_answer(monk
     assert recipients == {"29:quiet"}
     assert kwargs["title"].startswith("Last call:")
     assert kwargs["url"].endswith("&view=dialog")
+
+
+def test_checkpoint_dialog_keeps_the_question_and_expiry_from_its_card() -> None:
+    settings = configured()
+    session_id, question_id = uuid4(), uuid4()
+    expires_at = time.time() + 60
+    target = module.checkpoint_panel_url(
+        settings.teams_app_base_url, session_id, question_id, expires_at
+    )
+    action = {"data": {"clip": "checkpoint", "target": target}}
+    assert checkpoint_dialog_for(action, settings)["task"]["value"]["url"] == target
+    action["data"]["target"] = module.checkpoint_panel_url(
+        settings.teams_app_base_url, session_id, question_id, time.time() - 1
+    )
+    assert checkpoint_dialog_for(action, settings) is None

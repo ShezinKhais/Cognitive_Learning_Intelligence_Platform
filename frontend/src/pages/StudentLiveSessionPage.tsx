@@ -133,7 +133,25 @@ export function LiveSessionPanel({
     sendAttention,
     attentionConsentRejected,
     confirmRoom,
-  } = useLiveSession(session.id, session.status, session.paused ?? false)
+  } = useLiveSession(session.id, session.status, session.paused ?? false, clip)
+
+  const dialogQuery = dialog ? new URLSearchParams(window.location.search) : null
+  const dialogQuestion = dialogQuery?.get('questionId')
+  const expiresAt = Number(dialogQuery?.get('expiresAt') ?? 0) * 1000
+  const shown = state.checkpoint
+  const completed = state.completedCheckpoint
+  const dialogAnswered = Boolean(
+    (shown?.phase === 'submitted' && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
+    (completed?.phase === 'submitted' && (!dialogQuestion || completed.question.question_id === dialogQuestion)),
+  )
+  const dialogDeadline = expiresAt || Date.parse(shown?.question.closes_at ?? '')
+  useEffect(() => {
+    if (!dialog) return
+    const delay = dialogAnswered ? 8000 : dialogDeadline - Date.now()
+    if (!Number.isFinite(delay)) return
+    const timer = window.setTimeout(closeTeamsDialog, Math.max(0, delay))
+    return () => window.clearTimeout(timer)
+  }, [dialog, dialogAnswered, dialogDeadline])
 
   const now = useCurrentTime(
     Boolean(state.checkpoint || state.attentionPrompt),
@@ -261,7 +279,7 @@ export function LiveSessionPanel({
 
         {!finished && <ConnectionNotice status={state.connection} />}
 
-        {LOCAL_ATTENTION_ENABLED && !dialog && teams.context?.mobile && (
+        {LOCAL_ATTENTION_ENABLED && !dialog && !clip && teams.context?.mobile && (
           <p className="mt-5 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
             Teams on a phone does not let apps use the camera or microphone, so the optional indicators are off
             here. Checkpoints and the tutor work as usual. Join from Teams on a computer to use them.
@@ -269,9 +287,10 @@ export function LiveSessionPanel({
         )}
         {LOCAL_ATTENTION_ENABLED && !dialog && !teams.context?.mobile && (state.ai.engagement_estimates ? (
           <AttentionControls key={`attention-${session.id}`} onSignal={sendAttention}
+            showControls={!clip}
             consentRejected={attentionConsentRejected}
             enabled={state.connection === 'connected' && state.sessionStatus === 'active' && !state.paused} />
-        ) : !finished && (
+        ) : !finished && !clip && (
           // Unmounting the controls stops the camera and microphone at once.
           <p className="mt-5 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
             Your lecturer has turned the camera and microphone indicators off for this class.
@@ -363,7 +382,7 @@ export function LiveSessionPanel({
                 exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
                 transition={{ type: 'spring', stiffness: 300, damping: 28 }}
               >
-                {state.checkpoint ? (
+                {state.checkpoint && (!dialogQuestion || state.checkpoint.question.question_id === dialogQuestion) ? (
                   <CheckpointCard
                     checkpoint={state.checkpoint}
                     secondsRemaining={secondsRemaining}
@@ -373,11 +392,19 @@ export function LiveSessionPanel({
                     onSubmit={submitAnswer}
                   />
                 ) : state.completedCheckpoint ? (
-                  <CompletedCheckpointCard
-                    checkpoint={state.completedCheckpoint}
-                    awaitingNext
-                    reviewAvailable={false}
-                  />
+                  <>
+                    <CompletedCheckpointCard
+                      checkpoint={state.completedCheckpoint}
+                      awaitingNext
+                      reviewAvailable={false}
+                    />
+                    {assistant && !dialog && state.completedCheckpoint.feedback?.correct === false && (
+                      <button type="button" className={buttonStyles({ intent: 'secondary', className: 'mt-3' })}
+                        onClick={() => setActiveView('chat')}>
+                        Review this answer with the tutor
+                      </button>
+                    )}
+                  </>
                 ) : (
                   <WaitingCard
                     sessionId={session.id}
@@ -391,16 +418,14 @@ export function LiveSessionPanel({
         </section>
         </Reveal>
 
-        {!dialog && (
-          <Reveal index={3} enabled={clip}>
-            <div hidden={assistant && activeView === 'chat'}>
-              <DiscussionPanel
-                key={`discussion-${session.id}`}
-                sessionId={session.id}
-                chatEnabled={assistant}
-              />
-            </div>
-          </Reveal>
+        {!dialog && !clip && (
+          <div hidden={assistant && activeView === 'chat'}>
+            <DiscussionPanel
+              key={`discussion-${session.id}`}
+              sessionId={session.id}
+              chatEnabled={assistant}
+            />
+          </div>
         )}
         {dialog &&
           (!state.checkpoint ||
@@ -418,7 +443,7 @@ export function LiveSessionPanel({
         )}
 
         {assistant && !dialog && (
-          <div className="mt-5" hidden={activeView !== 'chat'}>
+          <div className="clip-view-enter mt-5" hidden={activeView !== 'chat'}>
             {compact && (
               <button type="button" className={buttonStyles({ intent: 'quiet', className: 'mb-2' })}
                 onClick={() => {
@@ -434,6 +459,7 @@ export function LiveSessionPanel({
               key={session.id}
               sessionId={session.id}
               compact={compact}
+              liveCheckpointReview
             />
           </div>
         )}

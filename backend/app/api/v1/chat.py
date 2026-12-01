@@ -113,11 +113,15 @@ async def session_chat(
     limiter = tutor_chat.get_chat_limiter()
     limiter.admit(principal.user_id)
     try:
-        revision = (
-            await tutor_chat.prepare_revision(db, principal.user_id, payload.question, earlier)
-            if payload.source == "materials" and live.status == SessionStatus.ENDED.value
-            else None
-        )
+        revision = None
+        if payload.source == "materials":
+            revision = await tutor_chat.prepare_checkpoint_review(
+                db, live, principal.user_id, payload.question, open_question_id
+            )
+            if revision is None and live.status == SessionStatus.ENDED.value:
+                revision = await tutor_chat.prepare_revision(
+                    db, principal.user_id, payload.question, earlier
+                )
         # Return the connection before streaming the copied context.
         await db.close()
     except BaseException:

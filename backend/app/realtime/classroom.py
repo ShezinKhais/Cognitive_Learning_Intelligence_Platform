@@ -58,6 +58,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings, get_settings
 from app.core.database import get_session_factory
 from app.core.errors import ConflictError
+from app.models.question import Question
 from app.models.session import Session
 from app.realtime.accommodations import Accommodations
 from app.realtime.attention import Attention, Prompt, ScoredStudent, checked_message
@@ -354,6 +355,19 @@ class Classroom:
         deployment's."""
         chosen = self.ai(session_id).answer_seconds
         return timedelta(seconds=chosen or self._settings().checkpoint_response_window_seconds)
+
+    def _question_window(self, session_id: UUID, question: Question) -> timedelta:
+        override = self.ai(session_id).answer_seconds
+        settings = self._settings()
+        if override is not None:
+            return timedelta(seconds=override)
+        if "checkpoint_response_window_seconds" in getattr(
+            settings, "model_fields_set", {"checkpoint_response_window_seconds"}
+        ):
+            return timedelta(seconds=settings.checkpoint_response_window_seconds)
+        return timedelta(
+            seconds={"easy": 25, "medium": 35, "hard": 45}.get(question.difficulty, 35)
+        )
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -718,7 +732,7 @@ class Classroom:
             await asyncio.sleep(max(0.0, (closes - _now()).total_seconds() - LAST_CALL_SECONDS))
             if live.open is not open_ or live.countdown.paused:
                 return
-            waiting = open_.present - open_.answered
+            waiting = open_.present - open_.answered - self._hub.visible_panels(live.session_id)
             if waiting and self.last_call_notifier is not None:
                 try:
                     self.last_call_notifier(
@@ -829,9 +843,13 @@ class Classroom:
                 delivered_at=now,
                 closes_at=closes_at,
                 window_seconds=window_seconds,
+                choose_window=lambda question: self._question_window(row.session_id, question),
             )
             if question is None:
                 return None
+            window = self._question_window(row.session_id, question)
+            closes_at = now + window
+            window_seconds = int(window.total_seconds())
             payload = QuestionDeliveredPayload(
                 question_id=question.question_id,
                 prompt=question.question_text,
@@ -1396,6 +1414,10 @@ class Classroom:
             signal = live.attention.signal(user_id, now)
             if (
                 ai.refocus_nudges
+                and (
+                    self._hub.panel_is_away(live.session_id, user_id)
+                    or live.attention.missed_last_checkpoint(user_id)
+                )
                 and needed > 0
                 and signal is not None
                 and signal.window_seconds >= needed
@@ -1498,7 +1520,14 @@ class Classroom:
         for scored in live.attention.score(
             shown, answered, closed.timing, _now(), self.accommodations.members()
         ):
-            if ai.refocus_nudges and should_send_dynamic_prompt(scored.engagement):
+            if (
+                ai.refocus_nudges
+                and (
+                    scored.user_id not in answered
+                    or self._hub.panel_is_away(live.session_id, scored.user_id)
+                )
+                and should_send_dynamic_prompt(scored.engagement)
+            ):
                 await self._prompt_locked(live, scored.user_id, ENGAGEMENT_PROMPT_MESSAGE)
 
     async def refresh_comprehension(self, session_id: UUID, question_id: UUID) -> None:
