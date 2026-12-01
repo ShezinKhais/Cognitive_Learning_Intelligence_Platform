@@ -41,7 +41,7 @@ from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import Double, case, cast, func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -764,8 +764,6 @@ class TutorExchange:
             if words:
                 language = literal_column("'simple'")
                 index = func.to_tsvector(language, RagChunk.chunk_text)
-                from sqlalchemy import case
-
                 query = func.to_tsquery(language, " | ".join(f"'{word}'" for word in words))
 
                 # Require meaningful overlap, not every search term.
@@ -781,7 +779,7 @@ class TutorExchange:
                 statement = (
                     select(
                         RagChunk,
-                        literal_column(str(RETRIEVAL_MAX_DISTANCE)).label("distance"),
+                        cast(RETRIEVAL_MAX_DISTANCE, Double).label("distance"),
                     )
                     .where(
                         materials,
