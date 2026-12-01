@@ -109,9 +109,6 @@ class MeetingPresence:
         del self.present[meeting_id]
         return True
 
-    def in_call(self, meeting_id: str, person: str) -> bool:
-        return person in self.present.get(meeting_id, ())
-
     def count(self, meeting_id: str) -> int:
         return len(self.present.get(meeting_id, ()))
 

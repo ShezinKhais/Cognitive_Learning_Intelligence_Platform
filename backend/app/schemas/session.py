@@ -209,13 +209,6 @@ class ResponseOut(BaseModel):
     submitted_at: datetime
 
 
-class ComprehensionOut(BaseModel):
-    response_id: UUID
-    label: ComprehensionLabel
-    confidence: float = Field(ge=0.0, le=1.0)
-    reason: str | None = None
-
-
 class EngagementOut(BaseModel):
     """Engagement and comprehension are reported separately and must not be
     combined into a single figure anywhere in the API."""

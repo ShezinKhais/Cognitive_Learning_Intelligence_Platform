@@ -6855,7 +6855,7 @@
     }
   },
   "info": {
-    "description": "Cognitive Learning Intelligence Platform.\n\nRoutes returning 501 have a frozen contract but no implementation yet; the response body names the owning workstream.",
+    "description": "Cognitive Learning Intelligence Platform.",
     "title": "C.L.I.P API",
     "version": "0.1.0"
   },

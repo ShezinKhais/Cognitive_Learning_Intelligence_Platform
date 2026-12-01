@@ -216,26 +216,6 @@ class QuestionRepository:
         )
         return list(result.scalars().all()), total
 
-    async def list_by_material(
-        self, material_id: uuid.UUID, *, limit: int, offset: int
-    ) -> list[Question]:
-        result = await self.session.execute(
-            select(Question)
-            .where(Question.source_material_id == material_id)
-            .order_by(Question.created_at, Question.question_id)
-            .limit(limit)
-            .offset(offset)
-        )
-        return list(result.scalars().all())
-
-    async def count_by_material(self, material_id: uuid.UUID) -> int:
-        result = await self.session.execute(
-            select(func.count())
-            .select_from(Question)
-            .where(Question.source_material_id == material_id)
-        )
-        return result.scalar_one()
-
     async def apply_review(
         self,
         question: Question,

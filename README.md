@@ -38,9 +38,16 @@ progress; **lecturers**, who prepare material and run the live class; and
 
 ## Project materials
 
-The [Figma prototype](https://www.figma.com/make/jo2GCIds0CExSKltEoG5tZ/Student-Meeting-Helper)
-shows the student meeting helper. The published website, demo video and final
-submission links are tracked in [issue #257](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/257).
+| Material | Where |
+|---|---|
+| Explainer film (2:27, with English captions) | [clip-explainer.mp4](showcase/assets/clip-explainer.mp4) · [captions](showcase/assets/clip-explainer.vtt) |
+| Poster (850 × 2000 mm) | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
+| Showcase website: product tour, both films, a checkpoint to run as the lecturer and the camera demo | [Source and local preview](showcase/) |
+| Informational website and user guides | [site/](site/README.md) · [Word guide](site/clip-user-guide.docx) |
+| Figma prototype of the student meeting helper | [Figma](https://www.figma.com/make/jo2GCIds0CExSKltEoG5tZ/Student-Meeting-Helper) |
+
+The submitted documents are listed under [Submitted documents](#submitted-documents);
+what remains to publish is tracked in [issue #257](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/257).
 
 ## Architecture
 
@@ -570,7 +577,7 @@ rather than a component, so every phase ends with something that runs end to end
 | 5 | AI intelligence layer: free-text classification, Socratic chatbot | Done |
 | 6 | Attention signals and breakout groups | Done |
 | 7 | Reporting, retention and governance | Done |
-| 8 | Hardening, load testing and delivery | In progress: release acceptance in the real tenant (#234, #239), load on target hardware (#254) and submission documents (#257) remain |
+| 8 | Hardening, load testing and delivery | In progress: the submission documents (#257) and the consolidated test plan (#175) remain. Release acceptance in the real tenant (#234, #239) and load on target hardware (#254) were closed as not planned |
 
 ![Project timeline](docs/images/gantt.png)
 
@@ -599,7 +606,7 @@ rather than a component, so every phase ends with something that runs end to end
 | Test Plan and traceability matrix | Not yet linked (#175) |
 | Security and privacy reviews | [docs/security](docs/security/README.md) |
 | Final Report | Not yet linked |
-| Poster | Not yet linked |
+| Poster | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
 | Informational website and user guides | [Website source and local preview](site/README.md) · [Download the Word guide](site/clip-user-guide.docx) |
 | Third-party licences | [docs/licenses.md](docs/licenses.md) |
 
