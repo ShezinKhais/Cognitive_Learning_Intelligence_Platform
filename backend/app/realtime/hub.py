@@ -503,7 +503,10 @@ class SessionHub:
         stream = self._streams.get(session_id)
         return (
             stream is not None
-            and any(c.user_id == user_id and c.panel_hidden for c in stream.members)
+            and any(
+                c.role is Role.STUDENT and c.user_id == user_id and c.panel_reported
+                for c in stream.members
+            )
             and user_id not in self.visible_panels(session_id)
         )
 

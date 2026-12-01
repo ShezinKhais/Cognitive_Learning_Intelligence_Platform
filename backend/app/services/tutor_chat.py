@@ -504,7 +504,11 @@ async def prepare_checkpoint_review(
         excerpt = " ".join(question.source_excerpt.split())[:320]
         reason += f" Compare your answer with this point from the lecture: “{excerpt}”"
     return RevisionReply(
-        "Here’s your most recent incorrect checkpoint answer from this class.",
+        (
+            "Here’s your selected incorrect checkpoint answer from this class."
+            if checkpoint_question_id is not None
+            else "Here’s your most recent incorrect checkpoint answer from this class."
+        ),
         items=(
             RevisionItem(
                 session.session_id,

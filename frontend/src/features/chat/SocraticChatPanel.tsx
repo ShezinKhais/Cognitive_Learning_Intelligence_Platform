@@ -132,7 +132,9 @@ export function SocraticChatPanel({
             onClick={() => void submit(checkpointQuestionId ? 'Explain my selected checkpoint answer' : 'Explain my last incorrect checkpoint answer', checkpointQuestionId)}
             className="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
           >
-            Explain my last incorrect checkpoint answer
+            {checkpointQuestionId
+              ? 'Explain my selected checkpoint answer'
+              : 'Explain my last incorrect checkpoint answer'}
           </button>
         )}
         {sessionReview && !discussion && (
