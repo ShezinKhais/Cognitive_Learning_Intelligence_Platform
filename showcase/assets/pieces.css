@@ -142,7 +142,6 @@
 .bio li { display: grid; grid-template-columns: 10px 1fr; gap: 9px; }
 .bio li::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--primary); margin-top: 6px; }
 .bio li:last-child::before { background: var(--highlight); }
-.bio-stats { font-size: .85rem; font-weight: 700; color: var(--accent-foreground); }
 @media (max-width: 560px) { .team { grid-template-columns: minmax(0, 1fr); } }
 
 /* Two films, one player at a time. */

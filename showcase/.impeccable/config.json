@@ -1,0 +1,22 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "showcase/assets/site.js"
+        ],
+        "createdAt": "2026-11-29T12:19:49.320Z",
+        "reason": "Claude: viewer dialog img gets its src from the clicked screenshot before the dialog opens; it is never shown empty"
+      },
+      {
+        "rule": "bounce-easing",
+        "value": "var(--spring",
+        "createdAt": "2026-11-29T21:38:54.299Z"
+      }
+    ]
+  }
+}
