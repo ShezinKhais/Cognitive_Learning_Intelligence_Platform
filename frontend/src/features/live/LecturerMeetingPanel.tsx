@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, BellRing, ExternalLink, Pause, Play, Settings2, Square, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Pause, Play, Settings2, Square } from 'lucide-react'
 
 import { ApiError } from '../../api'
 import { buttonStyles } from '../../components/ui/button'
@@ -8,15 +7,17 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Panel, Tag } from '../../components/ui/primitives'
 import { useDocumentTitle } from '../../components/ui/useDocumentTitle'
 import { panelLinks } from '../../teams/lecturerMeeting'
+import { Link } from 'react-router'
 import { openInTeamsDialog } from '../../teams/teamsClient'
 import { statusLabel, statusTone } from '../sessions/format'
-import { getSession, listAllResponses, type SessionSummary } from '../sessions/sessionsApi'
+import { getBreakdown, getSession, listAllResponses, type QuestionBreakdown, type SessionSummary } from '../sessions/sessionsApi'
 import { averageStudentAccuracy, type PerformanceAverage } from './lecturerPerformance'
 import AiControlsPanel from './AiControlsPanel'
 import LessonQuestionPlan from './LessonQuestionPlan'
 import ManualQuestionTrigger from './ManualQuestionTrigger'
 import RoomsPanel from './RoomsPanel'
 import TeamsUpdatesSection from './TeamsUpdatesSection'
+import LiveTranscriptionControls from '../discussion/LiveTranscriptionControls'
 import ShareToStageButton from './ShareToStageButton'
 import { initialLifecycle, lifecycleReducer } from './panelLifecycle'
 import {
@@ -51,9 +52,7 @@ function secondsUntilClose(question: LiveQuestion | null): number {
  * class controls, who is here and who has answered, and the latest alerts.
  * Everything else stays on the full dashboard, which it links to.
  *
- * A new alert pops up at the top of the panel and stays until the lecturer
- * dismisses or acknowledges it, since a toast that fades while they are
- * presenting is easy to miss.
+ * The lecturer opens notification details when they are ready.
  */
 export default function LecturerMeetingPanel({ sessionId }: { sessionId: string }) {
   const { connectionStatus, sessionState, activeQuestion, closedQuestion, alerts, rooms, sessionNotice, acknowledgeAlert } =
@@ -70,6 +69,7 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
   }, [showTools])
 
   const [lessonPlanPending, setLessonPlanPending] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
   const [details, setDetails] = useState<SessionSummary | null>(null)
   const [readiness, setReadiness] = useState<SessionReadiness | null>(null)
   const [readinessFailed, setReadinessFailed] = useState(false)
@@ -83,6 +83,7 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
   const [performanceFailed, setPerformanceFailed] = useState(false)
   const [performanceLoaded, setPerformanceLoaded] = useState(false)
   const [performanceRetry, setPerformanceRetry] = useState(0)
+  const [lastCheckpoint, setLastCheckpoint] = useState<QuestionBreakdown | null>(null)
   const [acknowledging, setAcknowledging] = useState<string | null>(null)
 
   useDocumentTitle(details ? `Live, ${details.title}` : 'Live session')
@@ -222,14 +223,23 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
     }
   }
 
-  // The newest alert the lecturer has not dismissed yet.
-  const dismissed = useRef(new Set<string>())
-  const [, setDismissals] = useState(0)
-  const popup = alerts.find((alert) => !dismissed.current.has(alert.alert_id)) ?? null
-  function dismiss(alertId: string) {
-    dismissed.current.add(alertId)
-    setDismissals((count) => count + 1)
-  }
+  useEffect(() => {
+    if (status !== 'active' && status !== 'ended') return
+    let current = true
+    const refresh = () => {
+      void getBreakdown(sessionId).then(
+        result => {
+          if (current) setLastCheckpoint(result.questions.filter(item =>
+            item.question_id !== openQuestionId,
+          ).at(-1) ?? null)
+        },
+        () => undefined,
+      )
+    }
+    refresh()
+    const timer = window.setTimeout(refresh, 4000)
+    return () => { current = false; window.clearTimeout(timer) }
+  }, [sessionId, status, openQuestionId, closedQuestion?.question_id])
 
   const busy = working !== null
   const live = status === 'active'
@@ -262,37 +272,11 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
           </p>
         )}
 
-        <AnimatePresence initial={false}>
-          {popup && (
-            <motion.div
-              key={popup.alert_id}
-              role="alert"
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8, transition: { duration: 0.15 } }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="rounded-lg border border-warning/50 bg-warning/10 p-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <BellRing size={17} aria-hidden className="mt-0.5 shrink-0 text-warning" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-muted-foreground">{ALERT_KIND[popup.kind]}</p>
-                  <p className="mt-0.5 text-sm font-semibold">{popup.message}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => dismiss(popup.alert_id)}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <X size={15} aria-hidden />
-                  <span className="sr-only">Dismiss</span>
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {transcribing && <p role="status" className="text-sm font-medium">Lecturer microphone transcription is on.</p>}
+        {(live || status === 'ended') && <TeamsUpdatesSection sessionId={sessionId} />}
 
-        <section aria-label="Class" className="rounded-lg border border-border bg-card p-3">
+        <section aria-labelledby="live-class-overview" className="rounded-lg border border-border bg-card p-3">
+          <h2 id="live-class-overview" className="mb-2 font-bold">Live class overview</h2>
           <dl className="grid grid-cols-2 gap-3">
             <div>
               <dt className="text-xs text-muted-foreground">Present</dt>
@@ -358,6 +342,16 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
             </div>
           )}
 
+          {lastCheckpoint && lastCheckpoint.question_id !== openQuestionId && (
+            <div className="mt-3 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">Latest closed checkpoint</p>
+              <p className="mt-1 line-clamp-2 text-sm font-medium">{lastCheckpoint.prompt}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {lastCheckpoint.answers} responses · {lastCheckpoint.correct} of {lastCheckpoint.marked} marked correct
+              </p>
+            </div>
+          )}
+
           {activeQuestion && (
             <p className="mt-3 text-sm" aria-live="polite">
               <span className="font-semibold">Question open,</span>{' '}
@@ -380,6 +374,11 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
             </p>
           )}
 
+          {status === 'active' && (
+            <Link className="inline-block text-sm font-semibold underline" to="/lecturer/materials" target="_blank" rel="noopener" onClick={(event) => openInTeams(event, "Materials")}>
+              Create, generate or review upcoming questions
+            </Link>
+          )}
           {status === 'prepared' && <LessonQuestionPlan key={sessionId} sessionId={sessionId} onSaved={() => void checkReadiness()} onPendingChange={setLessonPlanPending} />}
 
           {actionError && (
@@ -424,6 +423,8 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
             <ManualQuestionTrigger
               sessionId={sessionId}
               enabled={connectionStatus === 'connected' && !paused && activeQuestion === null}
+              allowQueue
+              activeQuestionId={activeQuestion?.question_id}
             />
           )}
 
@@ -462,7 +463,6 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
                   busy={acknowledging !== null}
                   acknowledging={acknowledging === alert.alert_id}
                   onAcknowledge={() => {
-                    dismiss(alert.alert_id)
                     void acknowledge(alert.alert_id)
                   }}
                 />
@@ -488,7 +488,7 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
           {(live || status === 'prepared') && (
             <AiControlsPanel sessionId={sessionId} courseCode={details?.course_code} compact />
           )}
-          {(live || status === 'prepared') && <TeamsUpdatesSection sessionId={sessionId} />}
+          {(live || status === 'prepared') && <LiveTranscriptionControls sessionId={sessionId} onRunningChange={setTranscribing} />}
           {live && <ShareToStageButton sessionId={sessionId} />}
           {live && (rooms.length > 0
             ? <RoomsPanel rooms={rooms} />

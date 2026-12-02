@@ -179,9 +179,12 @@ reaches students until the lecturer approves it.
 
 Once a session starts, the classroom delivers an approved question every 15 to 20 minutes
 (`CHECKPOINT_INTERVAL_MIN_SECONDS`, `CHECKPOINT_INTERVAL_MAX_SECONDS`), or when the
-lecturer sends one manually. Each question is open for 30 seconds
-(`CHECKPOINT_RESPONSE_WINDOW_SECONDS`). The timer pauses with the class, and a student who
-joins late is shown the question that is open.
+lecturer sends one manually. Easy, medium and hard questions allow 25, 35 and 45 seconds,
+respectively. A lecturer can set a class-wide window, and a deployment can set its
+own default with `CHECKPOINT_RESPONSE_WINDOW_SECONDS`. Remove this variable from
+existing environment files to enable difficulty-based defaults. Pausing the class
+pauses the next-checkpoint countdown. An already-open question retains its response
+window, including for students who join before it closes.
 
 ### Phase 4 - Classification and feedback
 
@@ -276,7 +279,9 @@ See [docs/governance.md](docs/governance.md).
   they are in
 - Classes resume where they left off after a dropped connection
 - Free-text answers marked against the question's key points, in the background
-- Socratic chatbot that gives hints rather than answers, with the slides it used
+- Socratic tutor that searches the lecturer’s material first and labels general Ollama
+  guidance when the material does not cover the topic. Students can ask what they missed
+  during class to get a recap from the shared transcript and minutes.
 - Private completed tutor exchanges are saved to the student account for up to the configured
   retention period (at most 90 days), capped at 500 exchanges. Students can delete them from
   My data, including after withdrawing terms consent.
@@ -296,7 +301,8 @@ See [docs/governance.md](docs/governance.md).
 - Upload lecture material and follow its processing live; rename, re-file or delete it
 - Review generated questions: approve, edit, regenerate or reject, singly or in bulk
 - Create, start, pause, resume and end sessions, from the dashboard or from Teams
-- Send a question manually at any point
+- Send a question manually or queue it for the next automatic checkpoint from the Teams side panel
+- Open private class updates from Teams Activity or the side panel when ready
 - Live view of who is present, who answered and how the class is doing
 - Class comprehension alerts with the reason for each
 - Link a session to a Teams meeting so the meeting starts and ends it

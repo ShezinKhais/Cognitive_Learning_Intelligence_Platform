@@ -92,7 +92,10 @@ export function useLiveSession(
   sessionId: string,
   initialStatus: SessionStatus,
   initialPaused = false,
+  teamsSidePanel = false,
+  checkpointDialog = false,
 ) {
+  const serverClockOffset = useRef(0)
   const [state, dispatch] = useReducer(
     liveSessionReducer,
     initialLiveSessionState(initialStatus, initialPaused),
@@ -193,6 +196,7 @@ export function useLiveSession(
         if (!event) return
 
         if (event.type === 'ready') {
+          const serverTime = Date.parse(event.ts)
           const ready = parseReady(event.data)
 
           if (!ready || ready.session_id !== sessionId) {
@@ -201,6 +205,14 @@ export function useLiveSession(
               'invalid ready event',
             )
             return
+          }
+
+          if (Number.isFinite(serverTime)) {
+            serverClockOffset.current = serverTime - Date.now()
+            dispatch({
+              type: 'server-clock',
+              offsetMs: serverClockOffset.current,
+            })
           }
 
           connectedOnce = true
@@ -518,7 +530,7 @@ export function useLiveSession(
   useEffect(() => {
     const checkpoint = state.checkpoint
 
-    if (!checkpoint || checkpoint.phase !== 'answering') {
+    if (checkpointDialog || !checkpoint || checkpoint.phase !== 'answering') {
       return
     }
 
@@ -529,7 +541,7 @@ export function useLiveSession(
     if (!Number.isFinite(expiresAt)) return
 
     function expire(): void {
-      if (Date.now() >= expiresAt) {
+      if (Date.now() + serverClockOffset.current >= expiresAt) {
         dispatch({
           type: 'response-window-elapsed',
           questionId: checkpoint!.question.question_id,
@@ -542,7 +554,7 @@ export function useLiveSession(
     const timer = window.setInterval(expire, 250)
 
     return () => window.clearInterval(timer)
-  }, [state.checkpoint])
+  }, [state.checkpoint, checkpointDialog])
 
   useEffect(() => {
     const prompt = state.attentionPrompt
@@ -551,7 +563,9 @@ export function useLiveSession(
     const expiresAt = Date.parse(prompt.expires_at)
     if (!Number.isFinite(expiresAt)) return
 
-    const delay = Math.max(0, expiresAt - Date.now())
+    const delay = Math.max(
+      0, expiresAt - Date.now() - state.serverClockOffsetMs,
+    )
 
     const timer = window.setTimeout(() => {
       dispatch({
@@ -561,7 +575,7 @@ export function useLiveSession(
     }, delay)
 
     return () => window.clearTimeout(timer)
-  }, [state.attentionPrompt])
+  }, [state.attentionPrompt, state.serverClockOffsetMs])
 
   // NEW: Stop waiting forever if an answer receipt does not arrive.
   useEffect(() => {
@@ -587,6 +601,28 @@ export function useLiveSession(
       window.clearTimeout(timer)
     }
   }, [state.checkpoint])
+
+  useEffect(() => {
+    if (!teamsSidePanel || state.connection !== 'connected') return
+    function report(visible = !document.hidden) {
+      const socket = socketRef.current
+      if (socket?.readyState === WebSocket.OPEN && readyRef.current) {
+        socket.send(JSON.stringify({ type: 'panel.visibility', data: { visible } }))
+      }
+    }
+    const update = () => report()
+    const hide = () => report(false)
+    report()
+    const timer = window.setInterval(update, 5000)
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('pagehide', hide)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('pagehide', hide)
+      hide()
+    }
+  }, [teamsSidePanel, state.connection])
 
   const send = useCallback(
     (
@@ -674,7 +710,7 @@ export function useLiveSession(
           0,
           Math.min(
             checkpoint.question.window_seconds * 1000,
-            Date.now() - deliveredAt,
+            Date.now() + serverClockOffset.current - deliveredAt,
           ),
         )
       : 0
@@ -729,6 +765,7 @@ export function useLiveSession(
 
   return {
     state,
+    serverClockOffsetMs: state.serverClockOffsetMs,
     confirmRoom,
     attentionConsentRejected: state.attentionConsentRejected,
     sendAttention: (value: AttentionSummary) => {

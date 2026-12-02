@@ -103,21 +103,41 @@ async def session_chat(
     permission = await chat_history_persistence.history_permission(db, principal.user_id)
     open_question_id = classroom.state(session_id, SessionStatus(live.status)).active_question_id
     context = await tutor_chat.prepare(db, live, principal.user_id, open_question_id)
-    if payload.source == "discussion":
-        context = await tutor_chat.with_discussion(
-            db, context, payload.discussion_since, payload.discussion_until
-        )
     earlier = [EarlierTurn(question=turn.question, answer=turn.answer) for turn in payload.history]
-    # Authorization and context checks precede admission. Revision source
-    # lookups can span many lessons, so admit before starting that work.
+    auto_catch_up = payload.source == "materials" and tutor_chat.wants_catch_up(
+        payload.question, earlier
+    )
+    # Admit before discussion, catch-up and revision source retrieval.
     limiter = tutor_chat.get_chat_limiter()
     limiter.admit(principal.user_id)
     try:
-        revision = (
-            await tutor_chat.prepare_revision(db, principal.user_id, payload.question, earlier)
-            if payload.source == "materials" and live.status == SessionStatus.ENDED.value
-            else None
-        )
+        if payload.source == "discussion":
+            context = await tutor_chat.with_discussion(
+                db, context, payload.discussion_since, payload.discussion_until
+            )
+        elif auto_catch_up:
+            if live.status == "active":
+                context = await tutor_chat.with_live_catch_up(db, context)
+            else:
+                context = await tutor_chat.with_discussion(db, context, None, None)
+        revision = None
+        if auto_catch_up and not context.discussion:
+            revision = tutor_chat.RevisionReply(
+                "There are no shared transcript segments or discussion notes for this period yet."
+            )
+        elif payload.source == "materials" and not auto_catch_up:
+            revision = await tutor_chat.prepare_checkpoint_review(
+                db,
+                live,
+                principal.user_id,
+                payload.question,
+                open_question_id,
+                payload.checkpoint_question_id,
+            )
+            if revision is None and live.status == SessionStatus.ENDED.value:
+                revision = await tutor_chat.prepare_revision(
+                    db, principal.user_id, payload.question, earlier
+                )
         # Return the connection before streaming the copied context.
         await db.close()
     except BaseException:

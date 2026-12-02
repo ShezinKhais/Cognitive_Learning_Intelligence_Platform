@@ -116,3 +116,6 @@ class Session(Base):
         default=False,
         server_default="false",
     )
+
+    # An explicit lecturer selection for the next automatic checkpoint.
+    queued_question_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)

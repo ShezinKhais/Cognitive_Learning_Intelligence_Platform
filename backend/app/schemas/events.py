@@ -92,6 +92,7 @@ class ClientEventType(StrEnum):
     PROMPT_ACK = "prompt.ack"
     SIGNAL_ATTENTION = "signal.attention"
     ROOM_CONFIRM = "room.confirm"
+    PANEL_VISIBILITY = "panel.visibility"
 
 
 class ServerEventType(StrEnum):
@@ -195,6 +196,10 @@ class RoomConfirmPayload(BaseModel):
     """
 
     room_label: str = Field(min_length=1, max_length=MAX_ROOM_LABEL_LENGTH)
+
+
+class PanelVisibilityPayload(BaseModel):
+    visible: bool
 
 
 class ClientEvent(BaseModel):
@@ -453,6 +458,7 @@ CLIENT_PAYLOADS: dict[ClientEventType, type[BaseModel] | None] = {
     ClientEventType.PROMPT_ACK: PromptAckPayload,
     ClientEventType.SIGNAL_ATTENTION: AttentionSignalPayload,
     ClientEventType.ROOM_CONFIRM: RoomConfirmPayload,
+    ClientEventType.PANEL_VISIBILITY: PanelVisibilityPayload,
 }
 
 

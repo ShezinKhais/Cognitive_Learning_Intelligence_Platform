@@ -322,3 +322,9 @@
   .animate-in-up { animation-name: fadeIn; }
   .animate-ping, .animate-pulse, .animate-spin { animation: none !important; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .clip-view-enter:not([hidden]) {
+    animation: fadeInUp 180ms ease-out both;
+  }
+}

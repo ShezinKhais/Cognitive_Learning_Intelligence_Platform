@@ -88,6 +88,7 @@ EXPECTED_PATHS = {
     "/api/v1/sessions",
     "/api/v1/sessions/{session_id}",
     "/api/v1/sessions/{session_id}/question-plan",
+    "/api/v1/sessions/{session_id}/question-queue",
     "/api/v1/sessions/{session_id}/question-plan/candidates",
     "/api/v1/sessions/{session_id}/questions",
     "/api/v1/sessions/{session_id}/start",

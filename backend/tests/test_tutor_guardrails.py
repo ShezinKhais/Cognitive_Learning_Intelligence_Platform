@@ -920,6 +920,37 @@ class TestGuardedChat:
         assert events[1]["reason"] == REFUSAL_REASONS[GuardCategory.OPEN_QUESTION]
         assert harness.prompts == []
 
+    async def test_general_guidance_follows_an_inconclusive_lecture_answer(self) -> None:
+        harness = Harness()
+        replies = iter(
+            (
+                UNSUPPORTED_MARKER,
+                "For general background, start with the simplest input. What would it contain?",
+            )
+        )
+
+        async def generate(prompt: TutorPrompt) -> AsyncIterator[str]:
+            harness.prompts.append(prompt)
+            yield next(replies)
+
+        events = [
+            e
+            async for e in guarded_chat(
+                request_id="fallback",
+                question="How do I reason about a base case?",
+                open_question=None,
+                retrieve=harness.retrieve,
+                generate=generate,
+                describe=describe,
+                converse=True,
+                converse_on_unsupported=True,
+            )
+        ]
+        assert [len(prompt.chunk_ids) for prompt in harness.prompts] == [1, 0]
+        assert types(events)[:2] == ["accepted", "delta"]
+        assert types(events)[-1] == "completed" and "citation" not in types(events)
+        assert events[1]["grounded"] is False
+
     async def test_a_failing_retrieval_is_a_fixed_error_not_the_exception(self) -> None:
         events = await Harness(retrieve_error=RuntimeError("db password=hunter2")).run()
         assert types(events) == ["accepted", "error"]

@@ -8,22 +8,21 @@ transcript. Microsoft Graph's existing post-meeting import is unchanged.
 
 ## Teaching workflow
 
-1. Start the class and open **Discussion minutes** from the lecturer's live page.
-2. Keep that page in a **separate visible window** while presenting. Enable the
-   explicit notice/consent/automatic-sharing checkbox, then click **Start live
-   transcription** and grant the browser microphone permission.
+1. Open the C.L.I.P live class page or **Class tools** in the Teams side panel.
+2. Confirm that participants have been informed, required consent is in place and
+   microphone speech may be shared with the class. Confirming before the class
+   starts arms capture to begin automatically when the class goes live. In a class
+   already in progress, use **Start live transcription**. Grant microphone access
+   when the browser asks.
 3. The browser collects mono 16 kHz PCM in memory and sends 10-second WAV chunks
-   through a dedicated, authenticated staff endpoint. An offline local Whisper
-   model on the C.L.I.P server recognizes speech. No recording file is created.
+   to the authenticated staff endpoint. The local Whisper model recognizes
+   speech and no recording file is created.
 4. Recognized text becomes a timestamped **Automatic live transcript — unreviewed**
-   entry automatically. Students see new entries within the 5-second refresh
-   interval; every discussion-chat question retrieves the current database
-   record, so it can answer about new speech as it becomes available. No manual
-   note publication is needed for the automatic feed.
-5. Students ask in **Catch up on this session**, including a selected 10/30-minute
-   window. Replies cite timestamps and link to the full segment. The existing
-   tutor guardrails, checkpoint restrictions, request limits and cancellation
-   still apply. Ordinary slide-based chat remains a separate source.
+   entry. The tutor reads current records after each student request. Students can ask
+   **What did I miss in the lecture?** in the regular Socratic tutor for a recap of
+   the last 20 minutes, with timestamped citations. **Catch up on this session**
+   also offers explicit time windows. Regular teaching questions search course
+   material first and may use labelled general guidance when the material is insufficient.
 6. The lecturer can edit a segment through the existing publishing form and
    affirm sharing it; the correction then becomes lecturer-reviewed minutes.
    Removal deletes it from retrieval. Replaying its already-processed chunk
@@ -38,8 +37,10 @@ already shared must be corrected/removed separately. In the narrow interval
 where a database commit is already completing, a final segment may arrive; check
 the record when stopping before a private discussion.
 
-Hiding the tab, page exit, unmounting, microphone loss, processing failure and
-queue overflow stop capture. Starting a microphone or server capture that was
+Page exit, unmounting, microphone loss, processing failure and queue overflow
+stop capture. Hiding the tab also stops it unless the lecturer explicitly enabled
+background capture. To keep capture running when closing the Teams side panel,
+start it in the C.L.I.P web app and leave that page open. Starting a microphone or server capture that was
 cancelled cannot revive it when its async result arrives. It never automatically
 restarts. Pausing/ending the class stops publication immediately at the server
 check and stops browser capture at its next status poll (about 3 seconds). A
