@@ -434,3 +434,16 @@ Privacy and validity rules:
 - The minute-by-minute chart places each minute at its real time and breaks the line where minutes are missing.
 
 The lecturer sees the results on the session's **Results** page (`GET /sessions/{id}/camera`) and in the **Session report** and its PDF. `tests/test_camera_summary.py` covers each rule.
+
+### Known limitations of the camera results (tracked)
+
+These were raised in review of the camera results (#345). They are accepted for now, and listed here so they are not lost.
+
+1. **Inferring one student from the totals.** The 3-student minimum stops a single student's reading being shown on its own. It does not stop someone working one out by subtraction:
+   - A lecturer who knows how two of three students behaved can deduce the third.
+   - Comparing a minute with one that has one more or one fewer student shows the difference.
+   - Comparing two sessions with almost the same class does the same.
+
+   Possible future steps: raise the minimum, round the figures, or hide a minute whose class differs by only one student from the minute next to it. Until then, the panel says the figures are class totals, and they must not be used to judge an individual.
+2. **Older sessions look like "no camera data".** Rows saved before `face_seconds` and `gaze_seconds` were kept are left out, because their real durations are unknown. A session recorded before this change therefore shows *No camera data*, even if students had their cameras on. The results do not yet tell "readings exist but cannot be weighted" apart from "nobody shared a camera". A future change could report how many older rows were set aside.
+3. **Small samples in the performance summary.** The Results page's highest/lowest performers panel (`frontend/src/features/sessions/performance.ts`) places a student once they have 2 marked answers (`MIN_MARKED`). With so few answers a single lucky or unlucky answer can move a student between groups. Treat it as a prompt to look, not a judgement. This panel uses answers only, never camera or engagement readings.
