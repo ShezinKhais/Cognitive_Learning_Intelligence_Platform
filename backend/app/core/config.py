@@ -162,8 +162,10 @@ class Settings(BaseSettings):
     # three. Off until the question table stores reference answers and key
     # points: one saved without them has nothing to be marked against.
     free_text_questions_enabled: bool = False
-    # Draft questions asked for per upload. The grounding checks reject any
-    # whose answer is not in the lecturer's text, so fewer are kept than this.
+    # Questions wanted per upload. The grounding checks reject any whose answer
+    # is not in the lecturer's text, so the generator keeps asking, about other
+    # parts of the material each time, until this many pass or it stops helping
+    # (generation.MAX_GENERATION_CALLS, #306).
     questions_per_material: int = Field(default=15, ge=1, le=30)
     # A second model call per multiple choice question that passes the
     # grounding checks, rejecting one whose cited slide makes another option
@@ -200,7 +202,7 @@ class Settings(BaseSettings):
     tenant_id: str = ""
     live_transcription_enabled: bool = False
     live_transcription_model_path: str = ""
-    live_transcription_language: str = Field(default="en", pattern=r"^[a-z]{2,3}$")
+    live_transcription_language: str = Field(default="en", pattern=r"^(auto|[a-z]{2,3})$")
     live_transcription_cpu_threads: int = Field(default=2, ge=1, le=8)
     teams_transcripts_enabled: bool = False
     teams_transcripts_automatic_enabled: bool = False
@@ -209,8 +211,24 @@ class Settings(BaseSettings):
     # A pop-up a few seconds before a checkpoint closes, for students who
     # have not answered. Needs teams_notifications_enabled.
     teams_last_call_enabled: bool = True
+    # How long a linked class keeps running once everyone C.L.I.P saw join
+    # its Teams meeting has left. 0 leaves it running until Teams ends the
+    # meeting or the lecturer ends the class.
+    teams_empty_meeting_end_seconds: int = Field(default=90, ge=0)
+    # A student first seen this many minutes after a class started is marked
+    # late in attendance. 0 marks nobody late.
+    attendance_late_minutes: int = Field(default=20, ge=0)
     teams_app_base_url: str = ""
     teams_app_id: str = ""
+    # Put C.L.I.P in every Teams meeting a linked lecturer organises, without
+    # them adding it (teams_meeting_watch). Needs teams_notifications_enabled
+    # and Graph application permissions granted with admin consent.
+    teams_auto_join_enabled: bool = False
+    teams_auto_join_interval_seconds: int = Field(default=300, ge=60)
+    teams_auto_join_days: int = Field(default=14, ge=1, le=60)
+    # The app's id in the organisation's Teams catalog. Empty looks it up
+    # from teams_app_id, which needs AppCatalog.Read.All as well.
+    teams_catalog_app_id: str = ""
     # Where the bot gets its token to post into Teams. A single-tenant bot
     # (an Azure Bot) uses its own tenant, the default. A bot registered in
     # the Teams Developer Portal is multi-tenant and must use botframework.com.
@@ -349,6 +367,8 @@ class Settings(BaseSettings):
                 )
             UUID(self.tenant_id)
             UUID(self.client_id)
+        if self.teams_auto_join_enabled and not self.teams_notifications_enabled:
+            raise ValueError("TEAMS_AUTO_JOIN_ENABLED requires TEAMS_NOTIFICATIONS_ENABLED")
         if self.teams_notifications_enabled:
             if not self.teams_configured:
                 raise ValueError(

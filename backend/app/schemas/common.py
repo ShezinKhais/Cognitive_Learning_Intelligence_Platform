@@ -20,14 +20,6 @@ class ErrorBody(BaseModel):
     detail: dict[str, Any] = Field(default_factory=dict)
 
 
-class ErrorResponse(BaseModel):
-    error: ErrorBody
-    request_id: str | None = Field(
-        default=None,
-        description="Correlates with the X-Request-ID header and the server logs.",
-    )
-
-
 class Page(BaseModel, Generic[T]):
     """Offset pagination. No endpoint is expected to exceed a few thousand rows
     for a single course, so cursors are not worth the complexity."""

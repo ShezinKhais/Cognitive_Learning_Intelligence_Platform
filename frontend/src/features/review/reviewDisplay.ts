@@ -27,8 +27,6 @@ export function reviewError(status?: number): string {
   if (status === 403) return 'Student access and terms consent are required.'
   if (status === 404)
     return 'This review is unavailable. The session may not have ended, or may no longer be assigned to you.'
-  if (status === 501)
-    return 'Session review is not available on this server yet.'
   return 'Could not load this review. Check your connection and try again.'
 }
 

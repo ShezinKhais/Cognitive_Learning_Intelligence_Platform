@@ -1,11 +1,17 @@
+import { InteractiveCheckpointAnswer } from '../features/student/InteractiveCheckpointAnswer'
+import { completeAnswer } from '../features/student/interactiveAnswer'
 import DiscussionPanel from '../features/discussion/DiscussionPanel'
+import { liveAssistantVisible } from '../features/student/liveAssistantVisibility'
 
 import {
   CheckCircle2,
   Clock3,
   MessagesSquare,
+  ArrowLeft,
+  Paperclip,
   RefreshCw,
   Users,
+  Video,
   XCircle,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -16,6 +22,7 @@ import { BackLink } from '../components/ui/primitives'
 import { useDocumentTitle } from '../components/ui/useDocumentTitle'
 import {
   useEffect,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -33,6 +40,7 @@ import type {
 import { sourcePlace } from '../features/student/liveSessionTypes'
 import type { StudentSession } from '../features/student/types'
 import ParticipationGauge from '../features/student/ParticipationGauge'
+import ClipFrame, { Reveal } from '../features/student/ClipFrame'
 import AssignedRoom from '../features/student/AssignedRoom'
 import RoomConfirm from '../features/student/RoomConfirm'
 import { useLiveSession } from '../features/student/useLiveSession'
@@ -91,17 +99,35 @@ export function LiveSessionPanel({
   session,
   compact = false,
   dialog = false,
+  onFinished,
+  clip = false,
 }: {
   session: StudentSession
   compact?: boolean
+  /** Told once the live socket says this class ended or was cancelled, so a
+   * Teams panel can look for the next class linked to the meeting. */
+  onFinished?: (sessionId: string) => void
   /** Shown in the checkpoint pop-up over a Teams meeting: the question only,
    * with no camera controls, tutor or notes, and a way back to the lecture. */
   dialog?: boolean
+  /** The Teams side panel: a slimmer layout that unfolds in from a paperclip. */
+  clip?: boolean
 }) {
   const [activeView, setActiveView] = useState<'class' | 'chat'>('class')
+  const [reviewQuestionId, setReviewQuestionId] = useState<string | undefined>()
+  const tabs = useRef<HTMLDivElement>(null)
+  const returningToClass = useRef(false)
+  useEffect(() => {
+    if (activeView === 'class') setReviewQuestionId(undefined)
+    if (activeView === 'class' && returningToClass.current) {
+      returningToClass.current = false
+      tabs.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus()
+    }
+  }, [activeView])
   const teams = useTeams()
   const {
     state,
+    serverClockOffsetMs,
     selectOption,
     setFreeText,
     submitAnswer,
@@ -110,32 +136,102 @@ export function LiveSessionPanel({
     sendAttention,
     attentionConsentRejected,
     confirmRoom,
-  } = useLiveSession(session.id, session.status, session.paused ?? false)
+  } = useLiveSession(session.id, session.status, session.paused ?? false, clip && !dialog, dialog)
+
+  const dialogQuery = dialog ? new URLSearchParams(window.location.search) : null
+  const dialogQuestion = dialogQuery?.get('questionId')
+  const shown = state.checkpoint
+  const completed = state.completedCheckpoint
+  const dialogAnswered = Boolean(
+    (shown?.phase === 'submitted' && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
+    (completed?.phase === 'submitted' && (!dialogQuestion || completed.question.question_id === dialogQuestion)),
+  )
+  const targetCheckpoint = shown &&
+    (!dialogQuestion || shown.question.question_id === dialogQuestion)
+      ? shown : null
+  const [dialogOpenedAt] = useState(() => Date.now())
+  const dialogClosed = Boolean(
+    (shown?.closed && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
+    (completed?.closed && (!dialogQuestion || completed.question.question_id === dialogQuestion)) ||
+    state.sessionStatus === 'ended' || state.sessionStatus === 'cancelled',
+  )
+  const [dialogCloseFailed, setDialogCloseFailed] = useState(false)
+  useEffect(() => {
+    if (!dialog || (!dialogAnswered && !dialogClosed)) return
+    const timer = window.setTimeout(() => {
+      if (!closeTeamsDialog()) setDialogCloseFailed(true)
+    }, dialogAnswered ? 8000 : 0)
+    return () => window.clearTimeout(timer)
+  }, [dialog, dialogAnswered, dialogClosed])
 
   const now = useCurrentTime(
-    Boolean(state.checkpoint || state.attentionPrompt),
+    Boolean(dialog || state.checkpoint || state.attentionPrompt),
   )
+
+  // A missing close event must not trap the student.
+  // Prefer the server deadline, with a recovery grace period.
+  const targetDeadline = Date.parse(
+    targetCheckpoint?.question.closes_at ?? '',
+  )
+  const dialogRecoveryExpired = dialog && !dialogAnswered && (
+    Number.isFinite(targetDeadline)
+      ? now + serverClockOffsetMs >= targetDeadline + 30000
+      : now >= dialogOpenedAt + 90000
+  )
+
+  useEffect(() => {
+    if (!dialogRecoveryExpired || dialogClosed) return
+    if (!closeTeamsDialog()) setDialogCloseFailed(true)
+  }, [dialogRecoveryExpired, dialogClosed])
 
   useDocumentTitle(compact ? undefined : session.title)
 
   const finished =
     state.sessionStatus === 'ended' ||
     state.sessionStatus === 'cancelled'
+  useEffect(() => {
+    if (finished) onFinished?.(session.id)
+  }, [finished, onFinished, session.id])
   // The learning assistant is offered while the class runs, unless the
   // lecturer has turned it off for this class.
-  const assistant = SOCRATIC_CHAT_ENABLED && !finished && state.ai.learning_assistant
+  const assistant = state.hasSessionState && liveAssistantVisible(
+    SOCRATIC_CHAT_ENABLED,
+    state.ai.learning_assistant,
+    state.sessionStatus,
+    dialog,
+  )
+  // Back to the class view when the lecturer turns the assistant off, so
+  // turning it on again does not open on an empty tab.
+  useEffect(() => {
+    if (!assistant) setActiveView('class')
+  }, [assistant])
 
   const secondsRemaining = state.checkpoint
     ? remainingResponseSeconds(
         state.checkpoint.question.closes_at,
-        now,
+        now + serverClockOffsetMs,
       )
     : 0
 
-  return (
-    <div className={`bg-background px-4 py-5 ${compact ? '' : 'sm:px-6 sm:py-8'}`}>
+  // The server's count arrives with the session state, which can lag a
+  // question sent by hand. The student has at least seen what they answered
+  // and what is open now, so the dial never reads 0 beside a question.
+  const delivered = Math.max(
+    state.questionsDelivered,
+    state.answeredIds.length + (state.checkpoint ? 1 : 0),
+  )
+
+  const panel = (
+    <div className={`bg-background ${clip ? 'px-3 py-3' : `px-4 py-5 ${compact ? '' : 'sm:px-6 sm:py-8'}`}`}>
       <div className={`mx-auto ${compact ? 'max-w-xl' : 'max-w-4xl'}`}>
-        <header className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <Reveal index={0} enabled={clip}>
+        <header
+          className={
+            clip
+              ? 'rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card-hover)]'
+              : 'rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6'
+          }
+        >
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               {!compact && (
@@ -146,14 +242,41 @@ export function LiveSessionPanel({
                 {session.course_code}
               </p>
 
-              <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
+              <h1 className={clip ? 'mt-0.5 text-lg font-bold leading-tight' : 'mt-1 text-2xl font-bold sm:text-3xl'}>
                 {session.title}
               </h1>
             </div>
 
+            {!teams.context && !finished && session.teams_join_url && (
+              <a
+                href={session.teams_join_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonStyles({ intent: 'secondary' })}
+              >
+                <Video aria-hidden="true" size={16} />
+                Join Teams call
+              </a>
+            )}
+
+            {clip && (
+              <span
+                aria-hidden
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-primary"
+              >
+                <motion.span
+                  className="inline-flex"
+                  initial={{ rotate: -55, x: 12, opacity: 0 }}
+                  animate={{ rotate: 0, x: 0, opacity: 1 }}
+                  transition={{ delay: 0.1, type: 'spring', stiffness: 220, damping: 14 }}
+                >
+                  <Paperclip size={17} />
+                </motion.span>
+              </span>
+            )}
           </div>
 
-          {!dialog && (<div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+          {!dialog && (<div className={`${clip ? 'mt-3 items-center pt-3' : 'mt-5 pt-4'} flex flex-wrap gap-x-6 gap-y-2 border-t border-border text-sm text-muted-foreground`}>
             {!finished && (
               <span className="inline-flex items-center gap-2">
                 <Users aria-hidden="true" size={17} />
@@ -169,7 +292,7 @@ export function LiveSessionPanel({
             </span>
 
             <span className="ml-auto">
-              <ParticipationGauge answered={state.answeredIds.length} delivered={state.questionsDelivered} />
+              <ParticipationGauge answered={state.answeredIds.length} delivered={delivered} compact={clip} />
             </span>
           </div>)}
           {dialog ? null : state.sessionStatus === 'active' && state.assignedRoom ? (
@@ -179,20 +302,26 @@ export function LiveSessionPanel({
               enabled={state.connection === 'connected' && !state.paused} />
           )}
         </header>
+        </Reveal>
 
         {!finished && <ConnectionNotice status={state.connection} />}
+        {clip && !dialog && LOCAL_ATTENTION_ENABLED && !finished && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Optional sensing is off in this compact panel. Use the main app to manage camera and microphone indicators.
+          </p>
+        )}
 
-        {LOCAL_ATTENTION_ENABLED && !dialog && teams.context?.mobile && (
+        {LOCAL_ATTENTION_ENABLED && !dialog && !clip && teams.context?.mobile && (
           <p className="mt-5 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
             Teams on a phone does not let apps use the camera or microphone, so the optional indicators are off
             here. Checkpoints and the tutor work as usual. Join from Teams on a computer to use them.
           </p>
         )}
-        {LOCAL_ATTENTION_ENABLED && !dialog && !teams.context?.mobile && (state.ai.engagement_estimates ? (
+        {LOCAL_ATTENTION_ENABLED && !dialog && !clip && !teams.context?.mobile && (state.ai.engagement_estimates ? (
           <AttentionControls key={`attention-${session.id}`} onSignal={sendAttention}
             consentRejected={attentionConsentRejected}
             enabled={state.connection === 'connected' && state.sessionStatus === 'active' && !state.paused} />
-        ) : !finished && (
+        ) : !finished && !clip && (
           // Unmounting the controls stops the camera and microphone at once.
           <p className="mt-5 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
             Your lecturer has turned the camera and microphone indicators off for this class.
@@ -200,6 +329,8 @@ export function LiveSessionPanel({
         ))}
 
         {assistant && !dialog && (
+          <Reveal index={1} enabled={clip}>
+          <div ref={tabs}>
           <SegmentedTabs
             label="Student session tools"
             value={activeView}
@@ -219,6 +350,8 @@ export function LiveSessionPanel({
               },
             ]}
           />
+          </div>
+          </Reveal>
         )}
 
         {state.error && !finished && state.connection !== 'forbidden' && (
@@ -246,6 +379,7 @@ export function LiveSessionPanel({
           </div>
         )}
 
+        <Reveal index={2} enabled={clip}>
         <section
           className="mt-5"
           aria-live="polite"
@@ -279,21 +413,33 @@ export function LiveSessionPanel({
                 exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
                 transition={{ type: 'spring', stiffness: 300, damping: 28 }}
               >
-                {state.checkpoint ? (
+                {state.checkpoint && (!dialogQuestion || state.checkpoint.question.question_id === dialogQuestion) ? (
                   <CheckpointCard
                     checkpoint={state.checkpoint}
                     secondsRemaining={secondsRemaining}
+                    serverAuthoritative={dialog}
                     connected={state.connection === 'connected'}
                     onSelectOption={selectOption}
                     onSetFreeText={setFreeText}
                     onSubmit={submitAnswer}
                   />
                 ) : state.completedCheckpoint ? (
-                  <CompletedCheckpointCard
-                    checkpoint={state.completedCheckpoint}
-                    awaitingNext
-                    reviewAvailable={false}
-                  />
+                  <>
+                    <CompletedCheckpointCard
+                      checkpoint={state.completedCheckpoint}
+                      awaitingNext
+                      reviewAvailable={false}
+                    />
+                    {assistant && !dialog && state.completedCheckpoint.feedback?.correct === false && (
+                      <button type="button" className={buttonStyles({ intent: 'secondary', className: 'mt-3' })}
+                        onClick={() => {
+                          setReviewQuestionId(state.completedCheckpoint?.question.question_id)
+                          setActiveView('chat')
+                        }}>
+                        Review this answer with the tutor
+                      </button>
+                    )}
+                  </>
                 ) : (
                   <WaitingCard
                     sessionId={session.id}
@@ -305,9 +451,27 @@ export function LiveSessionPanel({
             </AnimatePresence>
           )}
         </section>
+        </Reveal>
 
-        {!dialog && <DiscussionPanel key={`discussion-${session.id}`} sessionId={session.id} />}
-        {dialog && !state.checkpoint && (
+        {!dialog && (
+          <div hidden={assistant && activeView === 'chat'}>
+            <DiscussionPanel
+              key={`discussion-${session.id}`}
+              sessionId={session.id}
+              chatEnabled={assistant}
+            />
+          </div>
+        )}
+        {dialogCloseFailed && (
+          <p role="status" className="mt-3 text-sm">Use the Teams close button to return to the lecture.</p>
+        )}
+        {dialog &&
+          (dialogCloseFailed ||
+            dialogRecoveryExpired ||
+            state.connection !== 'connected' ||
+            !state.checkpoint ||
+            secondsRemaining <= 0 ||
+            !['answering', 'submitting', 'rejected'].includes(state.checkpoint.phase)) && (
           <button
             type="button"
             className={`${buttonStyles()} mt-5 w-full`}
@@ -320,11 +484,24 @@ export function LiveSessionPanel({
         )}
 
         {assistant && !dialog && (
-          <div className="mt-5" hidden={activeView !== 'chat'}>
+          <div className="clip-view-enter mt-5" hidden={activeView !== 'chat'}>
+            {compact && (
+              <button type="button" className={buttonStyles({ intent: 'quiet', className: 'mb-2' })}
+                onClick={() => {
+                  returningToClass.current = true
+                  setActiveView('class')
+                }}
+              >
+                <ArrowLeft size={16} aria-hidden />
+                Back to live class
+              </button>
+            )}
             <SocraticChatPanel
               key={session.id}
               sessionId={session.id}
               compact={compact}
+              liveCheckpointReview
+              checkpointQuestionId={reviewQuestionId}
             />
           </div>
         )}
@@ -387,6 +564,8 @@ export function LiveSessionPanel({
         )}
     </div>
   )
+
+  return clip ? <ClipFrame>{panel}</ClipFrame> : panel
 }
 
 function CompletedCheckpointCard({
@@ -415,6 +594,7 @@ function CompletedCheckpointCard({
 function CheckpointCard({
   checkpoint,
   secondsRemaining,
+  serverAuthoritative = false,
   connected,
   onSelectOption,
   onSetFreeText,
@@ -422,6 +602,7 @@ function CheckpointCard({
 }: {
   checkpoint: CheckpointState
   secondsRemaining: number
+  serverAuthoritative?: boolean
   connected: boolean
   onSelectOption: (option: number) => void
   onSetFreeText: (value: string) => void
@@ -431,7 +612,7 @@ function CheckpointCard({
 
   const editable =
     connected &&
-    secondsRemaining > 0 &&
+    (serverAuthoritative || secondsRemaining > 0) &&
     !checkpoint.closed &&
     (
       checkpoint.phase === 'answering' ||
@@ -440,7 +621,9 @@ function CheckpointCard({
 
   const hasOptions = Boolean(question.options?.length)
 
-  const answerPresent = hasOptions
+  const answerPresent = question.interaction
+    ? completeAnswer(question.interaction, checkpoint.freeText) !== null
+    : hasOptions
     ? checkpoint.selectedOption !== null
     : checkpoint.freeText.trim().length > 0
 
@@ -512,7 +695,10 @@ function CheckpointCard({
           {question.prompt}
         </h2>
 
-        {hasOptions ? (
+        {question.interaction ? (
+          <InteractiveCheckpointAnswer interaction={question.interaction}
+            draft={checkpoint.freeText} disabled={!editable} onChange={onSetFreeText} />
+        ) : hasOptions ? (
           <fieldset
             className="mt-6 grid gap-3"
             disabled={!editable}
@@ -712,7 +898,7 @@ function CheckpointOutcome({
       </p>
 
       {feedback?.explanation && (
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">
           {feedback.explanation}
         </p>
       )}

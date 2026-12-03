@@ -26,6 +26,7 @@ export default function ConsentPage() {
   const [user, setUser] = useState<CurrentUser | null>(null)
 
   const [terms, setTerms] = useState(false)
+  const [alreadyAccepted, setAlreadyAccepted] = useState(false)
   const [monitoring, setMonitoring] = useState(false)
   const [camera, setCamera] = useState(false)
   const [microphone, setMicrophone] = useState(false)
@@ -47,6 +48,7 @@ export default function ConsentPage() {
         setUser(currentUser)
 
         setTerms(currentUser.consents.includes('terms'))
+        setAlreadyAccepted(currentUser.consents.includes('terms'))
 
         if (currentUser.role === 'student') {
           setMonitoring(
@@ -250,6 +252,22 @@ export default function ConsentPage() {
           </fieldset>
         )}
 
+        <p className="mt-5 rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground">
+          Student camera and microphone engagement indicators are processed
+          on your device. Separately, if enabled by the institution, a lecturer
+          may start live transcription after confirming the required notice
+          and consent. Short audio chunks, including nearby speech, are
+          processed on the C.L.I.P server, and recognized text may be stored
+          and shared with enrolled students as an unreviewed transcript.
+          These are separate features with separate permissions.
+          Read the{' '}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer"
+             className="font-semibold text-primary underline underline-offset-2">
+            privacy notice
+          </a>{' '}
+          for details.
+        </p>
+
         {error && (
           <p role="alert" className="mt-4 text-sm text-critical">
             {error}
@@ -257,8 +275,16 @@ export default function ConsentPage() {
         )}
 
         <button type="submit" disabled={saving || !terms} className={cn(buttonStyles(), 'mt-6 w-full py-2.5')}>
-          {saving ? 'Saving…' : 'Continue'}
+          {saving ? 'Saving…' : alreadyAccepted ? 'Save my choices' : 'Continue'}
         </button>
+        {alreadyAccepted && (
+          <Link
+            to={intendedPathForRole(user.role, undefined)}
+            className={cn(buttonStyles({ intent: 'secondary' }), 'mt-3 w-full py-2.5')}
+          >
+            Keep my current choices
+          </Link>
+        )}
       </form>
       {isStudent && (
         <p className="mt-4 text-sm text-muted-foreground">

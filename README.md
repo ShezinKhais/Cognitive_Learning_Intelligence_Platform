@@ -38,9 +38,16 @@ progress; **lecturers**, who prepare material and run the live class; and
 
 ## Project materials
 
-The [Figma prototype](https://www.figma.com/make/jo2GCIds0CExSKltEoG5tZ/Student-Meeting-Helper)
-shows the student meeting helper. The published website, demo video and final
-submission links are tracked in [issue #257](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/257).
+| Material | Where |
+|---|---|
+| Explainer film (2:27, with English captions) | [clip-explainer.mp4](showcase/assets/clip-explainer.mp4) · [captions](showcase/assets/clip-explainer.vtt) |
+| Poster (850 × 2000 mm) | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
+| Showcase website: product tour, the explainer film, a checkpoint to run as the lecturer and the camera demo | [cliplearning.netlify.app](https://cliplearning.netlify.app) · [source and local preview](showcase/) |
+| Informational website and user guides | [site/](site/README.md) · [Word guide](site/clip-user-guide.docx) |
+| Figma prototype of the student meeting helper | [Figma](https://www.figma.com/make/jo2GCIds0CExSKltEoG5tZ/Student-Meeting-Helper) |
+
+The submitted documents are listed under [Submitted documents](#submitted-documents);
+what remains to publish is tracked in [issue #257](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/257).
 
 ## Architecture
 
@@ -172,9 +179,12 @@ reaches students until the lecturer approves it.
 
 Once a session starts, the classroom delivers an approved question every 15 to 20 minutes
 (`CHECKPOINT_INTERVAL_MIN_SECONDS`, `CHECKPOINT_INTERVAL_MAX_SECONDS`), or when the
-lecturer sends one manually. Each question is open for 30 seconds
-(`CHECKPOINT_RESPONSE_WINDOW_SECONDS`). The timer pauses with the class, and a student who
-joins late is shown the question that is open.
+lecturer sends one manually. Easy, medium and hard questions allow 25, 35 and 45 seconds,
+respectively. A lecturer can set a class-wide window, and a deployment can set its
+own default with `CHECKPOINT_RESPONSE_WINDOW_SECONDS`. Remove this variable from
+existing environment files to enable difficulty-based defaults. Pausing the class
+pauses the next-checkpoint countdown. An already-open question retains its response
+window, including for students who join before it closes.
 
 ### Phase 4 - Classification and feedback
 
@@ -269,7 +279,12 @@ See [docs/governance.md](docs/governance.md).
   they are in
 - Classes resume where they left off after a dropped connection
 - Free-text answers marked against the question's key points, in the background
-- Socratic chatbot that gives hints rather than answers, with the slides it used
+- Socratic tutor that searches the lecturer’s material first and labels general Ollama
+  guidance when the material does not cover the topic. Students can ask what they missed
+  during class to get a recap from the shared transcript and minutes.
+- Private completed tutor exchanges are saved to the student account for up to the configured
+  retention period (at most 90 days), capped at 500 exchanges. Students can delete them from
+  My data, including after withdrawing terms consent.
 - Live and post-session catch-up from lecturer-published discussion minutes, with time windows and source links
 - Optional live lecturer microphone transcription feeding student catch-up automatically, with explicit opt-in and local server speech processing
 - Optional post-meeting Teams transcript import and AI-drafted minutes, reviewed by the lecturer before publication
@@ -277,6 +292,8 @@ See [docs/governance.md](docs/governance.md).
   the camera starts, worked out on the student's own device, and only the derived figures sent
 - A summary after each session with what to revisit, past session reviews and progress
   over time
+- **What should I revise?** in the session review tutor lets you choose a subject, then highlights
+  marked checkpoints from its completed lessons in order, with source excerpts when available.
 - Request special consideration, and see its decision
 
 ### Lecturer
@@ -284,7 +301,8 @@ See [docs/governance.md](docs/governance.md).
 - Upload lecture material and follow its processing live; rename, re-file or delete it
 - Review generated questions: approve, edit, regenerate or reject, singly or in bulk
 - Create, start, pause, resume and end sessions, from the dashboard or from Teams
-- Send a question manually at any point
+- Send a question manually or queue it for the next automatic checkpoint from the Teams side panel
+- Open private class updates from Teams Activity or the side panel when ready
 - Live view of who is present, who answered and how the class is doing
 - Class comprehension alerts with the reason for each
 - Link a session to a Teams meeting so the meeting starts and ends it
@@ -564,7 +582,7 @@ rather than a component, so every phase ends with something that runs end to end
 | 5 | AI intelligence layer: free-text classification, Socratic chatbot | Done |
 | 6 | Attention signals and breakout groups | Done |
 | 7 | Reporting, retention and governance | Done |
-| 8 | Hardening, load testing and delivery | In progress: release acceptance in the real tenant (#234, #239), load on target hardware (#254) and submission documents (#257) remain |
+| 8 | Hardening, load testing and delivery | In progress: the submission documents (#257) and the consolidated test plan (#175) remain. Release acceptance in the real tenant (#234, #239) and load on target hardware (#254) were closed as not planned |
 
 ![Project timeline](docs/images/gantt.png)
 
@@ -575,7 +593,7 @@ rather than a component, so every phase ends with something that runs end to end
 | Local setup | [Getting started](#getting-started) |
 | Teams setup and roles | [Demo quickstart](docs/teams-demo-quickstart.md) and [tenant setup](docs/teams-tenant-setup.md) |
 | Release validation | [Teams release acceptance](docs/teams-release-acceptance.md) |
-| Test plan and execution evidence | [Evidence tracker](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/175), [student browser test report](docs/phase8-ai2-test-report.md) and [database recovery evidence](docs/database-integrity-and-recovery.md) |
+| Test plan and execution evidence | [Evidence tracker](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/175), [demo integration evidence](docs/evidence/demo-integration.md), [student browser test report](docs/phase8-ai2-test-report.md) and [database recovery evidence](docs/database-integrity-and-recovery.md) |
 | Security and privacy reviews | [Review index](docs/security/README.md) |
 
 ### Submitted documents
@@ -593,7 +611,8 @@ rather than a component, so every phase ends with something that runs end to end
 | Test Plan and traceability matrix | Not yet linked (#175) |
 | Security and privacy reviews | [docs/security](docs/security/README.md) |
 | Final Report | Not yet linked |
-| Poster | Not yet linked |
+| Poster | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
+| Informational website and user guides | [Website source and local preview](site/README.md) · [Download the Word guide](site/clip-user-guide.docx) |
 | Third-party licences | [docs/licenses.md](docs/licenses.md) |
 
 ### Reference documents

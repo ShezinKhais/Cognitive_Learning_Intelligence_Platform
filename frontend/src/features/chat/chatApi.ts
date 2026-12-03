@@ -11,6 +11,7 @@ export interface ChatRequest {
   discussionUntil?: string
   requestId: string
   question: string
+  checkpointQuestionId?: string
   /** Earlier exchanges, oldest first, for a follow-up. */
   history?: { question: string; answer: string }[]
   signal: AbortSignal
@@ -29,6 +30,7 @@ export async function streamChat(request: ChatRequest): Promise<void> {
       body: JSON.stringify({
         request_id: request.requestId,
         question: request.question,
+        checkpoint_question_id: request.checkpointQuestionId,
         source: request.source,
         discussion_since: request.discussionSince,
         discussion_until: request.discussionUntil,

@@ -23,10 +23,13 @@ const ALL_AI_ON: AiControls = {
 
 export interface LiveSessionState {
   connection: LiveConnectionStatus
+  serverClockOffsetMs: number
   sessionStatus: SessionStatus
   paused: boolean
   /** The lecturer's AI switches for the class. */
   ai: AiControls
+  /** True after the server sends the class-specific settings. */
+  hasSessionState: boolean
   participantCount: number
   questionsDelivered: number
   /** Questions this student's answer was stored for, this session. */
@@ -43,6 +46,7 @@ export interface LiveSessionState {
 
 export type LiveSessionAction =
   | { type: 'connection'; status: LiveConnectionStatus }
+  | { type: 'server-clock'; offsetMs: number }
   | { type: 'session-ended' }
   | { type: 'session-state'; payload: SessionStateEvent }
   | { type: 'question-delivered'; payload: LiveQuestion }
@@ -70,9 +74,11 @@ export function initialLiveSessionState(
 ): LiveSessionState {
   return {
     connection: 'connecting',
+    serverClockOffsetMs: 0,
     sessionStatus: status,
     paused,
     ai: ALL_AI_ON,
+    hasSessionState: false,
     participantCount: 0,
     questionsDelivered: 0,
     answeredIds: [],
@@ -107,7 +113,7 @@ function questionStillOpen(
     state.sessionStatus === 'active' &&
     checkpoint.closed === null &&
     Number.isFinite(closesAt) &&
-    closesAt > Date.now()
+    closesAt > Date.now() + state.serverClockOffsetMs
   )
 }
 
@@ -136,6 +142,8 @@ export function liveSessionReducer(
   action: LiveSessionAction,
 ): LiveSessionState {
   switch (action.type) {
+    case 'server-clock':
+      return { ...state, serverClockOffsetMs: action.offsetMs }
     case 'attention-consent-rejected':
       return { ...state, attentionConsentRejected: state.attentionConsentRejected + 1 }
     case 'room-assigned':
@@ -202,6 +210,7 @@ export function liveSessionReducer(
         sessionStatus: action.payload.status,
         paused: sessionEnded ? false : action.payload.paused,
         ai: action.payload.ai,
+        hasSessionState: true,
         participantCount:
           sessionEnded ? 0 : action.payload.participant_count,
         questionsDelivered: action.payload.questions_delivered,

@@ -6,25 +6,36 @@ reads, and the cards it posts, never leave the test.
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import random
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import httpx
 import pytest
 from sqlalchemy import delete, select
 
+from app.api.deps import Principal
 from app.auth.store import LECTURER_ID, get_consent_repository
 from app.core.config import get_settings
+from app.core.errors import ConflictError, ValidationError
 from app.models.course import Course
 from app.models.course_enrollment import CourseLecturer
 from app.models.session import Session
 from app.models.teams_meeting_reference import TeamsMeetingReference
 from app.models.teams_roster_sync import TeamsRosterSync
 from app.models.teams_user_mapping import TeamsUserMapping
-from app.schemas.identity import ConsentType
-from app.schemas.meetings import TeamsActivity
+from app.realtime.classroom import classroom
+from app.schemas.identity import ConsentType, Role
+from app.schemas.meetings import TeamsActivity, meeting_chat_thread, meeting_id_for_thread
+from app.schemas.session import SessionStatus
 from app.services import teams_meeting_flow as flow_module
 from app.services import teams_replies
 from app.services.meeting_directory import InMemoryMeetingDirectory, meetings
+from app.services.meeting_organiser import meeting_for_join_link, thread_in
+from app.services.session_lifecycle import MODE_IN_PERSON
 from app.services.teams_meeting_flow import (
     DISMISS,
     NOT_A_CLASS,
@@ -37,9 +48,12 @@ from app.services.teams_meeting_flow import (
     question_card,
     started_card,
 )
+from app.services.teams_notifications import remember_reference
+from app.services.teams_presence import MeetingPresence
 
 SERVICE_URL = "https://smba.trafficmanager.net/emea/"
 JOIN = "application/vnd.microsoft.meetingParticipantJoin"
+LEAVE = "application/vnd.microsoft.meetingParticipantLeave"
 
 
 # -- reading the title --------------------------------------------------------------
@@ -132,6 +146,15 @@ async def world(db, monkeypatch: pytest.MonkeyPatch):  # noqa: ANN001, ANN201
     monkeypatch.setattr(
         flow_module.notifications, "enqueue_welcome", lambda *args: welcomed.append(args)
     )
+    # A class started however it is tells the meeting through the classroom.
+    monkeypatch.setattr(classroom, "class_started_notifier", lambda sid: welcomed.append((sid,)))
+    monkeypatch.setattr(flow_module, "presence", MeetingPresence())
+    emptied: list[tuple[str, str]] = []
+
+    async def end_class(meeting_id: str, wait) -> None:  # noqa: ANN001
+        emptied.append((meeting_id, wait.reason))
+
+    monkeypatch.setattr(flow_module, "end_class", end_class)
     _, factory, created = db
     tenant = f"tenant-{uuid4().hex}"
     organiser = uuid4().hex
@@ -168,6 +191,7 @@ async def world(db, monkeypatch: pytest.MonkeyPatch):  # noqa: ANN001, ANN201
         "code": code,
         "lecturer": lecturer,
         "welcomed": welcomed,
+        "emptied": emptied,
     }
     async with factory() as cleanup:
         await cleanup.execute(delete(TeamsRosterSync).where(TeamsRosterSync.meeting_id == meeting))
@@ -315,14 +339,17 @@ async def test_not_a_class_names_the_session_it_ends(world) -> None:
     assert (await _session(world)).status == "active"
 
 
-def _joined(meeting: str, event_id: str, *members: tuple[str, str]) -> TeamsActivity:
+def _joined(
+    meeting: str, event_id: str, *members: tuple[str, str], name: str = JOIN
+) -> TeamsActivity:
     return TeamsActivity.model_validate(
         {
             "type": "event",
-            "name": JOIN,
+            "name": name,
             "id": event_id,
             "serviceUrl": SERVICE_URL,
             "channelId": "msteams",
+            "conversation": {"id": "19:meeting_test@thread.v2"},
             "channelData": {"meeting": {"id": meeting}},
             "value": {
                 "members": [
@@ -356,9 +383,364 @@ async def test_someone_joining_a_running_class_gets_clip_and_the_join_is_kept(wo
     assert [(s.event_type, s.participant_count) for s in syncs] == [("participant_joined", 1)]
 
 
+async def test_a_student_who_joined_before_the_start_is_present_once_it_starts(
+    world, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    student = uuid4()
+
+    async def linked_students(db, settings, aads):  # noqa: ANN001, ANN202
+        return {student} if "aad-early" in aads else set()
+
+    monkeypatch.setattr(flow_module, "_students", linked_students)
+    async with world["factory"]() as seed:
+        course_id = await seed.scalar(select(Course.id).where(Course.code == world["code"]))
+        row = Session(
+            instructor_id=world["lecturer"],
+            course_id=course_id,
+            title="Week 6",
+            start_time=datetime.now(UTC),
+            mode=MODE_IN_PERSON,
+            status=SessionStatus.PREPARED.value,
+        )
+        seed.add(row)
+        await seed.commit()
+        session_id = row.session_id
+    await meetings.directory.link(world["meeting"], session_id)
+    try:
+        await _in_call(world, "event-early", ("29:early", "AAD-Early"))
+        classroom.activate(session_id)
+        assert student in classroom.present_students(session_id)
+    finally:
+        await classroom.teams_presence(session_id, left={student})
+        classroom._live.pop(session_id, None)
+
+
 async def test_joining_a_meeting_with_no_class_does_nothing(world) -> None:
     async with world["factory"]() as db:
         await participants_changed(
             db, _joined(world["meeting"], "event-2", ("29:s", "aad-s")), world["settings"]
         )
     assert world["welcomed"] == []
+
+
+# -- everyone leaving -------------------------------------------------------------
+
+
+async def _in_call(world, event_id: str, *members: tuple[str, str], name: str = JOIN) -> None:  # noqa: ANN001
+    async with world["factory"]() as db:
+        await participants_changed(
+            db, _joined(world["meeting"], event_id, *members, name=name), world["settings"]
+        )
+
+
+async def test_the_class_ends_once_everyone_has_left_the_call(world) -> None:
+    settings = world["settings"].model_copy(update={"teams_empty_meeting_end_seconds": 0.01})
+    world["settings"] = settings
+    await _started_unlinked(world, _Teams(world["organiser"], f"{world['code']} Week 5"))
+    await _in_call(world, "j1", ("29:a", "aad-a"), ("29:b", "aad-b"))
+    await _in_call(world, "l1", ("29:a", "aad-a"), name=LEAVE)
+    await asyncio.sleep(0.05)
+    assert world["emptied"] == []
+
+    await _in_call(world, "l2", ("29:b", "aad-b"), name=LEAVE)
+    await asyncio.sleep(0.05)
+    assert world["emptied"] == [(world["meeting"], "everyone_left")]
+
+
+async def test_someone_rejoining_in_the_wait_keeps_the_class_running(world) -> None:
+    settings = world["settings"].model_copy(update={"teams_empty_meeting_end_seconds": 1.0})
+    world["settings"] = settings
+    await _started_unlinked(world, _Teams(world["organiser"], f"{world['code']} Week 5"))
+    await _in_call(world, "j1", ("29:a", "aad-a"))
+    await _in_call(world, "l1", ("29:a", "aad-a"), name=LEAVE)
+    await _in_call(world, "j2", ("29:a", "aad-a"))
+    await asyncio.sleep(1.3)
+    assert world["emptied"] == []
+
+
+async def test_everyone_leaving_for_breakout_rooms_ends_nothing(world, monkeypatch) -> None:  # noqa: ANN001
+    world["settings"] = world["settings"].model_copy(
+        update={"teams_empty_meeting_end_seconds": 0.01}
+    )
+    monkeypatch.setattr(classroom, "rooms_open", lambda _sid: True)
+    await _started_unlinked(world, _Teams(world["organiser"], f"{world['code']} Week 5"))
+    await _in_call(world, "j1", ("29:a", "aad-a"))
+    await _in_call(world, "l1", ("29:a", "aad-a"), name=LEAVE)
+    await asyncio.sleep(0.05)
+    assert world["emptied"] == []
+    held = flow_module.presence.held[world["meeting"]]
+    assert held.reason == "everyone_left" and flow_module.presence.waits == {}
+
+
+async def test_the_lecturer_leaving_for_a_breakout_room_ends_nothing(world, monkeypatch) -> None:  # noqa: ANN001
+    world["settings"] = world["settings"].model_copy(
+        update={"teams_empty_meeting_end_seconds": 0.01}
+    )
+    monkeypatch.setattr(classroom, "rooms_open", lambda _sid: True)
+    lecturer = world["organiser"]
+    await _started_unlinked(world, _Teams(lecturer, f"{world['code']} Week 5"))
+    await _end_with_lecturer(world, True)
+    await _in_call(world, "j1", ("29:l", lecturer), ("29:a", "aad-a"))
+    await _in_call(world, "l1", ("29:l", lecturer), name=LEAVE)
+    await asyncio.sleep(0.05)
+    assert world["emptied"] == []
+    assert flow_module.presence.held[world["meeting"]].reason == "lecturer_left"
+
+
+async def test_a_leave_from_someone_never_seen_joining_ends_nothing(world) -> None:
+    settings = world["settings"].model_copy(update={"teams_empty_meeting_end_seconds": 0.01})
+    world["settings"] = settings
+    await _started_unlinked(world, _Teams(world["organiser"], f"{world['code']} Week 5"))
+    await _in_call(world, "l1", ("29:a", "aad-a"), name=LEAVE)
+    await asyncio.sleep(0.05)
+    assert world["emptied"] == []
+
+
+async def test_a_wait_of_zero_never_ends_the_class() -> None:
+    presence = MeetingPresence()
+    ended: list[str] = []
+
+    async def end(meeting_id: str, wait) -> None:  # noqa: ANN001
+        ended.append(meeting_id)
+
+    presence.joined("m", {"a"})
+    assert presence.left("m", {"a"}) is True
+    assert presence.end_after("m", uuid4(), "everyone_left", 0, end) is None
+    await asyncio.sleep(0.01)
+    assert ended == [] and presence.waits == {}
+
+
+async def _end_with_lecturer(world, on: bool) -> None:  # noqa: ANN001
+    session = await _session(world)
+    async with world["factory"]() as db:
+        row = await db.get(Session, session.session_id)
+        row.end_when_lecturer_leaves = on
+        await db.commit()
+
+
+async def test_the_lecturer_leaving_ends_the_class_when_they_chose_so(world) -> None:
+    world["settings"] = world["settings"].model_copy(
+        update={"teams_empty_meeting_end_seconds": 0.3}
+    )
+    lecturer = world["organiser"]
+    await _started_unlinked(world, _Teams(lecturer, f"{world['code']} Week 5"))
+    await _end_with_lecturer(world, True)
+    await _in_call(world, "j1", ("29:l", lecturer), ("29:a", "aad-a"))
+    await _in_call(world, "l1", ("29:l", lecturer), name=LEAVE)
+    # A student joining does not stop it: only the lecturer coming back does.
+    await _in_call(world, "j2", ("29:b", "aad-b"))
+    await asyncio.sleep(0.6)
+    assert world["emptied"] == [(world["meeting"], "lecturer_left")]
+
+
+async def test_the_lecturer_rejoining_keeps_the_class_running(world) -> None:
+    world["settings"] = world["settings"].model_copy(
+        update={"teams_empty_meeting_end_seconds": 1.0}
+    )
+    lecturer = world["organiser"]
+    await _started_unlinked(world, _Teams(lecturer, f"{world['code']} Week 5"))
+    await _end_with_lecturer(world, True)
+    await _in_call(world, "j1", ("29:l", lecturer), ("29:a", "aad-a"))
+    await _in_call(world, "l1", ("29:l", lecturer), name=LEAVE)
+    await _in_call(world, "j2", ("29:l", lecturer))
+    await asyncio.sleep(1.3)
+    assert world["emptied"] == []
+
+
+async def test_the_lecturer_leaving_ends_nothing_by_default(world) -> None:
+    world["settings"] = world["settings"].model_copy(
+        update={"teams_empty_meeting_end_seconds": 0.01}
+    )
+    lecturer = world["organiser"]
+    await _started_unlinked(world, _Teams(lecturer, f"{world['code']} Week 5"))
+    await _in_call(world, "j1", ("29:l", lecturer), ("29:a", "aad-a"))
+    await _in_call(world, "l1", ("29:l", lecturer), name=LEAVE)
+    await asyncio.sleep(0.05)
+    assert world["emptied"] == []
+
+
+# -- linking from the website -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://teams.microsoft.com/l/meetup-join/19%3ameeting_NjA1YzQ0ZjMt%40thread.v2/0"
+        "?context=%7b%22Tid%22%3a%22x%22%7d",
+        "https://teams.microsoft.com/l/meetup-join/19:meeting_NjA1YzQ0ZjMt@thread.v2/0",
+        "https://teams.microsoft.com/l/meetup-join/19%253ameeting_NjA1YzQ0ZjMt%2540thread.v2/0",
+    ],
+)
+def test_a_join_link_names_its_meeting_chat(link: str) -> None:
+    assert thread_in(link) == "19:meeting_NjA1YzQ0ZjMt@thread.v2"
+
+
+def test_a_link_that_is_not_a_teams_meeting_names_nothing() -> None:
+    assert thread_in("https://example.com/meet/abc") is None
+    assert thread_in("https://teams.microsoft.com/l/channel/19%3aabc%40thread.tacv2") is None
+
+
+# -- a meeting's id from its chat ---------------------------------------------------
+
+
+def test_a_meeting_id_follows_from_its_chat() -> None:
+    thread = "19:meeting_NjA1YzQ0ZjMt@thread.v2"
+    assert meeting_chat_thread(thread + ";messageid=1700000000000") == thread
+    assert meeting_chat_thread("19:abc@thread.tacv2") is None
+    assert meeting_chat_thread(None) is None
+    meeting_id = meeting_id_for_thread(thread)
+    assert base64.b64decode(meeting_id).decode() == f"0#{thread}#0"
+
+
+async def test_clip_being_added_to_a_meeting_makes_the_meeting_known() -> None:
+    thread = "19:meeting_NjA1YzQ0ZjMt@thread.v2"
+    added = TeamsActivity.model_validate(
+        {
+            "type": "conversationUpdate",
+            "serviceUrl": SERVICE_URL,
+            "channelId": "msteams",
+            "conversation": {"id": thread},
+            "channelData": {"tenant": {"id": "tenant"}},
+            "membersAdded": [{"id": "28:bot"}],
+        }
+    )
+    db = AsyncMock()
+    settings = get_settings().model_copy(
+        update={
+            "client_id": "bot",
+            "client_secret": "test-secret",
+            "tenant_id": "tenant",
+            "teams_notifications_enabled": True,
+            "teams_app_base_url": "https://clip.example",
+            "teams_app_id": "00000000-0000-0000-0000-000000000051",
+        }
+    )
+    await remember_reference(db, added, settings)
+    params = db.execute.await_args.args[0].compile().params
+    assert params["meeting_id"] == meeting_id_for_thread(thread)
+    assert params["conversation_id"] == thread
+
+
+# -- linking from the website, by the meeting's own id -------------------------------
+
+
+def _link(thread: str) -> str:
+    encoded = thread.replace(":", "%3a").replace("@", "%40")
+    return f"https://teams.microsoft.com/l/meetup-join/{encoded}/0"
+
+
+async def test_a_short_link_says_how_to_link_instead(world) -> None:
+    async with world["factory"]() as db:
+        with pytest.raises(ValidationError, match="short Teams link"):
+            await meeting_for_join_link(
+                db, "https://teams.microsoft.com/meet/123456789?p=abc", world["settings"]
+            )
+
+
+async def test_short_link_runs_through_the_existing_bot_installation_check(world, monkeypatch):
+    from app.services import meeting_organiser
+
+    thread = f"19:meeting_{uuid4().hex}@thread.v2"
+    principal = Principal(
+        user_id=world["lecturer"], role=Role.LECTURER, email="lecturer@test.example"
+    )
+
+    async def resolve(db, caller, settings, short_id):
+        assert caller is principal and short_id == "123456789012"
+        return thread
+
+    async def fetch(settings, service_url, meeting_id):
+        assert meeting_id == meeting_id_for_thread(thread)
+        return {"organizer": {"aadObjectId": world["organiser"]}}
+
+    monkeypatch.setattr(meeting_organiser, "resolve_short_meeting", resolve)
+    async with world["factory"]() as db:
+        found = await meeting_for_join_link(
+            db,
+            "https://teams.microsoft.com/meet/123456789012?p=example",
+            world["settings"],
+            fetch=fetch,
+            principal=principal,
+        )
+        assert found == meeting_id_for_thread(thread)
+        await db.execute(
+            delete(TeamsMeetingReference).where(TeamsMeetingReference.meeting_id == found)
+        )
+        await db.commit()
+
+
+async def test_a_meeting_clip_is_in_is_linked_though_the_bot_never_heard_from_it(world) -> None:
+    thread = f"19:meeting_{uuid4().hex}@thread.v2"
+    asked: list[str] = []
+
+    async def fetch(settings, service_url, meeting_id):  # noqa: ANN001, ANN202
+        asked.append(meeting_id)
+        return {"organizer": {"aadObjectId": world["organiser"]}}
+
+    async with world["factory"]() as db:
+        found = await meeting_for_join_link(db, _link(thread), world["settings"], fetch=fetch)
+        assert found == meeting_id_for_thread(thread) == asked[0]
+        # Kept, so linking it again needs no question.
+        again = await meeting_for_join_link(db, _link(thread), world["settings"], fetch=fetch)
+        assert again == found and len(asked) == 1
+        await db.execute(
+            delete(TeamsMeetingReference).where(TeamsMeetingReference.meeting_id == found)
+        )
+        await db.commit()
+
+
+async def test_a_meeting_without_clip_is_refused_with_what_to_do(world) -> None:
+    async def fetch(settings, service_url, meeting_id):  # noqa: ANN001, ANN202
+        request = httpx.Request("GET", "https://smba.example/v1/meetings/x")
+        response = httpx.Response(403, request=request)
+        raise httpx.HTTPStatusError("refused", request=request, response=response)
+
+    thread = f"19:meeting_{uuid4().hex}@thread.v2"
+    async with world["factory"]() as db:
+        with pytest.raises(ConflictError, match="not in this meeting yet"):
+            await meeting_for_join_link(db, _link(thread), world["settings"], fetch=fetch)
+
+
+# -- the organiser joining a meeting with no class ------------------------------------
+
+
+async def _joins(world, teams: _Teams, notifications: list, *members: tuple[str, str]) -> None:  # noqa: ANN001
+    async def notify(settings, conversation, recipient, title, url):  # noqa: ANN001, ANN202
+        notifications.append((conversation, recipient, title, url))
+
+    async with world["factory"]() as db:
+        await participants_changed(
+            db,
+            _joined(world["meeting"], uuid4().hex, *members),
+            world["settings"],
+            fetch=teams.fetch,
+            notify=notify,
+        )
+
+
+async def test_the_organiser_joining_a_meeting_with_no_class_is_asked_once(world) -> None:
+    world["settings"] = world["settings"].model_copy(
+        update={"teams_app_base_url": "https://clip.example"}
+    )
+    teams = _Teams(world["organiser"], "Weekly catch-up")
+    notifications: list = []
+    await _joins(world, teams, notifications, ("29:s", "aad-student"))
+    assert notifications == []
+    await _joins(world, teams, notifications, ("29:l", world["organiser"]))
+    await _joins(world, teams, notifications, ("29:l", world["organiser"]))
+    [(conversation, recipient, title, url)] = notifications
+    assert (conversation, recipient) == ("19:meeting_test@thread.v2", world["organiser"])
+    assert "class" in title
+    assert url.startswith("https://clip.example/lecturer/teams/meeting?")
+    assert "view=dialog" in url and "meetingId=" in url
+    assert await _session(world) is None
+
+
+async def test_a_meeting_titled_with_a_course_needs_no_question(world) -> None:
+    world["settings"] = world["settings"].model_copy(
+        update={"teams_app_base_url": "https://clip.example"}
+    )
+    teams = _Teams(world["organiser"], f"{world['code']} Week 5")
+    notifications: list = []
+    await _joins(world, teams, notifications, ("29:l", world["organiser"]))
+    assert notifications == []

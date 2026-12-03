@@ -36,6 +36,7 @@ from app.core.audit import audit_action
 from app.core.config import Settings, get_settings
 from app.core.errors import (
     AuthenticationError,
+    ConflictError,
     PermissionError_,
     ValidationError,
 )
@@ -45,9 +46,13 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_access_token,
+    hash_password,
     verify_password,
 )
+from app.models.audit_log import AuditLog
+from app.models.user import User
 from app.realtime.classroom import classroom
+from app.realtime.hub import hub
 from app.repositories.consent_repository import ConsentRepository
 from app.repositories.teams_user_mapping_repository import TeamsUserMappingRepository
 from app.repositories.user_repository import UserRepository
@@ -56,6 +61,7 @@ from app.schemas.identity import (
     ConsentRequest,
     ConsentType,
     LoginRequest,
+    PasswordChangeRequest,
     Role,
     TeamsSignInRequest,
     TimetableImportResult,
@@ -215,6 +221,7 @@ async def login(
         email=claims.email,
         settings=settings,
         auth_time=claims.auth_time,
+        token_version=claims.token_version,
     )
     _set_refresh_cookie(response, refresh_token, max_age, settings)
     return token
@@ -318,6 +325,7 @@ async def _authenticate(
         role=role,
         email=user.email,
         settings=settings,
+        token_version=user.token_version if settings.is_production else 0,
     )
 
     if settings.is_production:
@@ -375,7 +383,11 @@ async def teams_sign_in(
 
     role = _normalise_role(user.role)
     token, expires_in = create_access_token(
-        user_id=user.id, role=role, email=user.email, settings=settings
+        user_id=user.id,
+        role=role,
+        email=user.email,
+        settings=settings,
+        token_version=user.token_version if settings.is_production else 0,
     )
     claims = decode_access_token(token, settings)
     refresh_token, max_age = create_refresh_token(
@@ -384,6 +396,7 @@ async def teams_sign_in(
         email=user.email,
         settings=settings,
         auth_time=claims.auth_time,
+        token_version=claims.token_version,
     )
     _set_refresh_cookie(response, refresh_token, max_age, settings)
     log.info("security_event=LOGIN_SUCCEEDED user_id=%s role=%s method=teams", user.id, role.value)
@@ -501,6 +514,75 @@ async def logout(
     _clear_refresh_cookie(response, settings)
     log.info("security_event=SIGNED_OUT")
     return response
+
+
+@auth.post(
+    "/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
+async def change_password(
+    payload: PasswordChangeRequest,
+    principal: CurrentUser,
+    request: Request,
+    settings: AppSettings,
+    db: DbSession,
+) -> Response:
+    """Change the signed-in user's own password. The current one is checked,
+    and a wrong one counts towards the account lock as a failed sign-in does,
+    so this cannot be used to guess it."""
+
+    if not settings.is_production:
+        raise ConflictError(
+            "Development accounts have fixed passwords. Run with CLIP_ENV=production to "
+            "change one.",
+            {},
+        )
+    # Locked from reading the hash to the update, so two changes at once are
+    # taken in turn and the second is checked against the first one's password.
+    user = await db.get(User, principal.user_id, with_for_update=True, populate_existing=True)
+    if user is None or not user.password_hash:
+        raise ConflictError(
+            "This account signs in through Microsoft, so it has no password here.", {}
+        )
+    security = PersistentLoginSecurityStore(db)
+    if await security.is_locked(user.user_id):
+        # Not a 401: the user is signed in, and a 401 would sign them out.
+        raise PermissionError_("The account is locked for now. Try again later.")
+    if not verify_password(payload.current_password, user.password_hash):
+        await security.record_failed_login(user.user_id)
+        await db.commit()
+        log.warning("security_event=PASSWORD_CHANGE_FAILED user_id=%s", user.user_id)
+        raise ValidationError("The current password is not right.", {"field": "current_password"})
+    if payload.new_password == payload.current_password:
+        raise ValidationError(
+            "Choose a password different from the current one.", {"field": "new_password"}
+        )
+    user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1
+    # Audited here rather than by @audit_action: a wrong password commits its
+    # failed attempt before refusing, and the decorator would record that
+    # commit as a password change.
+    db.add(
+        AuditLog(
+            user_id=user.user_id,
+            action_type="PASSWORD_CHANGED",
+            target_type="user",
+            target_id=user.user_id,
+        )
+    )
+    await db.commit()
+    log.info("security_event=PASSWORD_CHANGED user_id=%s", user.user_id)
+    try:
+        await hub.close_user_sessions(
+            user.user_id, 4001, "account credentials changed", include_user_channel=True
+        )
+    except Exception:
+        log.exception(
+            "security_event=ACCOUNT_SOCKET_REVOCATION_FAILED user_id=%s",
+            user.user_id,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @auth.get(

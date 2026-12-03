@@ -77,6 +77,9 @@ class Connection:
         # Only students count towards the respondents a question expects.
         self.role = role
         self.connected_at = datetime.now(UTC)
+        self.panel_seen_at: datetime | None = None
+        self.panel_hidden = False
+        self.panel_reported = False
 
     @property
     def channel(self) -> UUID:
@@ -355,17 +358,27 @@ class SessionHub:
         self._closing.add(task)
         task.add_done_callback(self._closing.discard)
 
-    async def close_user_sessions(self, user_id: UUID, code: int, reason: str) -> int:
-        """Close every session socket a user holds, as when they withdraw the
-        consent a class needs. Each socket's endpoint then reports the
-        departure as it would for any other disconnect. Returns how many were
-        closed."""
+    async def close_user_sessions(
+        self,
+        user_id: UUID,
+        code: int,
+        reason: str,
+        *,
+        include_user_channel: bool = False,
+    ) -> int:
+        """Close a user's session sockets and optionally their personal sockets.
+
+        The default preserves consent-withdrawal behavior, which closes only
+        session sockets. Credential changes also close personal channels.
+        This registry is local to the current backend process.
+        Returns the number of connections removed.
+        """
         async with self._lock:
             targets = [
                 c
                 for stream in self._streams.values()
                 for c in stream.members
-                if c.user_id == user_id and c.session_id is not None
+                if c.user_id == user_id and (include_user_channel or c.session_id is not None)
             ]
         for connection in targets:
             # Out of the session first, so nothing more reaches it meanwhile.
@@ -464,6 +477,38 @@ class SessionHub:
         if stream is None:
             return set()
         return {c.user_id for c in stream.members if c.role is Role.STUDENT}
+
+    def visible_panels(self, session_id: UUID) -> set[UUID]:
+        """Student side panels with a recent visible heartbeat."""
+        stream = self._streams.get(session_id)
+        if stream is None:
+            return set()
+        now = datetime.now(UTC)
+        return {
+            c.user_id
+            for c in stream.members
+            if c.role is Role.STUDENT
+            and c.panel_seen_at is not None
+            and (now - c.panel_seen_at).total_seconds() <= 15
+        }
+
+    def has_only_reported_panels(self, session_id: UUID, user_id: UUID) -> bool:
+        stream = self._streams.get(session_id)
+        if stream is None:
+            return False
+        connections = [c for c in stream.members if c.role is Role.STUDENT and c.user_id == user_id]
+        return bool(connections) and all(c.panel_reported for c in connections)
+
+    def panel_is_away(self, session_id: UUID, user_id: UUID) -> bool:
+        stream = self._streams.get(session_id)
+        return (
+            stream is not None
+            and any(
+                c.role is Role.STUDENT and c.user_id == user_id and c.panel_reported
+                for c in stream.members
+            )
+            and user_id not in self.visible_panels(session_id)
+        )
 
     def staff_ids(self, session_id: UUID) -> set[UUID]:
         """The lecturers and admins connected to a session."""

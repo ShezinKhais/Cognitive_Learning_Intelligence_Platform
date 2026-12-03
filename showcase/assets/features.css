@@ -1,0 +1,70 @@
+/* How it's built, guides, questions and the live demo button. */
+
+/* ---------- architecture ---------- */
+.arch { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1fr); gap: clamp(40px, 7vw, 110px); align-items: center; padding: 8px 0; }
+.arch-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+.arch-lines path { fill: none; stroke: var(--input); stroke-width: 1.5; stroke-dasharray: 5 6; transition: stroke .25s ease, opacity .25s ease; }
+.arch-lines circle { fill: var(--primary); transition: opacity .25s ease; }
+.arch-lines .alt { fill: var(--highlight); }
+.arch.focus .arch-lines path { opacity: .25; }
+.arch.focus .arch-lines circle { opacity: .15; }
+.arch.focus .arch-lines .lit path, .arch-lines .lit path { opacity: 1; stroke: var(--primary); stroke-dasharray: none; }
+.arch.focus .arch-lines .lit circle { opacity: 1; }
+.arch-col { position: relative; z-index: 1; display: grid; gap: 14px; }
+.arch-label { font-size: .9rem; font-weight: 700; color: var(--muted-foreground); }
+.arch-node {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; text-align: left;
+  padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--foreground);
+  font: inherit; cursor: pointer; box-shadow: 0 1px 0 rgba(27, 28, 43, .04);
+  transition: border-color .2s ease, transform .3s var(--ease, ease), opacity .25s ease, box-shadow .3s ease;
+}
+.arch-node .ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--accent-foreground); }
+.arch-node b { display: block; font-size: 1rem; line-height: 1.25; }
+.arch-node small { display: block; color: var(--muted-foreground); font-size: .85rem; line-height: 1.35; margin-top: 2px; }
+.arch-node:hover, .arch-node:focus-visible, .arch-node.lit { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow); }
+.arch.focus .arch-node:not(.lit) { opacity: .45; }
+.arch-col.core .arch-node { padding: 22px 20px; background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.arch-col.core .arch-node .ico { background: rgba(255, 255, 255, .18); color: inherit; }
+.arch-col.core .arch-node small { color: inherit; opacity: .85; }
+.arch-detail { margin-top: 28px; min-height: 92px; padding: 18px 20px; border-radius: 12px; border: 1px dashed var(--input); display: grid; gap: 6px; }
+.arch-detail b { font-size: 1.05rem; }
+.arch-detail span { color: var(--muted-foreground); max-width: 80ch; }
+
+.checks { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 28px; }
+.checks li { display: flex; gap: 10px; align-items: flex-start; color: var(--muted-foreground); }
+.checks .icon { color: var(--success); margin-top: 3px; }
+
+/* ---------- guides ---------- */
+.section-head h2 svg[data-i] { display: inline-block; width: .8em; height: .8em; margin-right: .3em; vertical-align: -.05em; color: var(--primary); }
+.guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.guide-block { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; display: grid; gap: 14px; }
+.band .guide-block { background: var(--background); }
+.steps-list { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 14px; }
+.steps-list li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 12px; color: var(--muted-foreground); font-size: .98rem; line-height: 1.55; }
+.steps-list li::before { content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--accent-foreground); font-weight: 800; font-size: .85rem; }
+.steps-list b { color: var(--foreground); }
+
+/* ---------- questions ---------- */
+.faq-layout { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(32px, 6vw, 88px); align-items: start; }
+.faq { display: grid; gap: 10px; }
+.faq-item { border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.band .faq-item { background: var(--background); }
+.faq-item summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 20px; font-weight: 700; font-size: 1.05rem; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary .icon { transform: rotate(45deg); color: var(--primary); transition: transform .3s var(--ease, ease); flex: none; }
+.faq-item[open] summary .icon { transform: rotate(0deg); }
+.faq-item summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 12px; }
+.faq-item p { padding: 0 20px 20px; color: var(--muted-foreground); max-width: 70ch; }
+.faq-item[open] { border-color: var(--input); }
+
+/* ---------- live demo ---------- */
+[data-live-demo][hidden] { display: none !important; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 25%, transparent); }
+
+@media (max-width: 1020px) {
+  .arch { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .arch-lines { display: none; }
+  .arch-col.core { order: 0; }
+  .guide-grid, .faq-layout { grid-template-columns: minmax(0, 1fr); }
+  .checks { grid-template-columns: minmax(0, 1fr); }
+}

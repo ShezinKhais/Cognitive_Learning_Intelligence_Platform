@@ -19,10 +19,15 @@ import pytest
 from app.realtime.hub import SessionHub
 from app.schemas.content import Difficulty, QuestionType
 from app.schemas.events import MaterialProgressPayload, MaterialStage, ServerEventType
+from app.services.ai_gateway import AiUnavailableError
 from app.services.extraction import ExtractedElement, Extraction
 from app.services.jobs import INTERNAL_ERROR, JobStatus
 from app.services.material_seams import CompletedMaterial, DraftQuestion, EmbeddingBatch
-from app.services.pipeline import NO_QUESTIONS_WARNING
+from app.services.pipeline import (
+    FEW_QUESTIONS_WARNING,
+    MODEL_UNAVAILABLE_MESSAGE,
+    NO_QUESTIONS_WARNING,
+)
 
 from .pipeline_support import (
     SAMPLES,
@@ -458,6 +463,27 @@ async def test_an_unexpected_failure_is_recorded_as_a_code(tmp_path: Path) -> No
     assert store.outcomes[0].error == INTERNAL_ERROR
 
 
+class UnreachableEmbedder:
+    """The gateway's answer when the model server is down."""
+
+    async def embed(self, chunks):
+        raise AiUnavailableError("The assistant is unavailable. Try again shortly.", {})
+
+
+async def test_an_unreachable_model_server_is_reported_clearly(tmp_path: Path) -> None:
+    """#238: not "Processing failed unexpectedly", and the file is kept for a retry."""
+    store = Store()
+    pipeline, storage, _ = build(tmp_path, embedder=UnreachableEmbedder(), store=store)
+    stored = await stored_text(storage)
+
+    result = await pipeline.job(stored, uuid4()).run()
+
+    assert result is None
+    assert store.outcomes[0].message == MODEL_UNAVAILABLE_MESSAGE
+    assert store.outcomes[0].error == "AI_UNAVAILABLE"
+    assert exists(stored.key)
+
+
 async def test_a_draft_that_breaks_the_check_is_dropped_not_fatal(tmp_path: Path) -> None:
     store = Store()
     # A slide number that arrived as text makes the range check raise.
@@ -590,6 +616,34 @@ async def test_a_material_with_no_usable_drafts_says_so(tmp_path: Path) -> None:
     assert result.question_count == 0
     [written] = store.completed
     assert NO_QUESTIONS_WARNING in written.warnings
+
+
+async def test_the_lecturer_is_told_when_fewer_questions_than_wanted_pass(tmp_path: Path) -> None:
+    """A lecture that yields 2 of 15 questions cannot fill a class (#306), so
+    the lecturer is told how many passed rather than finding out in class."""
+    generator = Generator(count=2)
+    generator.count = 15
+    store = Store()
+    pipeline, storage, _ = build(tmp_path, generator=generator, store=store)
+    stored = await stored_text(storage)
+
+    await pipeline.job(stored, uuid4()).run()
+
+    [written] = store.completed
+    assert FEW_QUESTIONS_WARNING.format(kept=2, wanted=15) in written.warnings
+
+
+async def test_no_shortfall_warning_when_enough_questions_pass(tmp_path: Path) -> None:
+    generator = Generator(count=3)
+    generator.count = 3
+    store = Store()
+    pipeline, storage, _ = build(tmp_path, generator=generator, store=store)
+    stored = await stored_text(storage)
+
+    await pipeline.job(stored, uuid4()).run()
+
+    [written] = store.completed
+    assert not any("passed the checks" in w for w in written.warnings)
 
 
 async def test_the_lecturer_is_told_when_sections_are_held_back(tmp_path: Path) -> None:

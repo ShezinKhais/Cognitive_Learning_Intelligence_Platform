@@ -40,6 +40,51 @@ Which meeting holds which session is stored in the database
 (`teams_meeting_link`, through BBIS's `DatabaseMeetingDirectory`), so links
 survive a restart.
 
+## Sharing the class to the meeting stage
+
+In a meeting, the lecturer's panel has a **Share to the meeting stage**
+button while the class is live. It asks Teams to open the same meeting page
+the side panel uses, large, for everyone. The link carries only the session
+id. Teams opens it in each person's own client, so each person reaches C.L.I.P
+signed in as themselves and sees only what their own role and enrolment
+allow. Nothing about a student is shared with the others.
+
+It needs the manifest's `meetingStage` context and the delegated
+`MeetingStage.Write.Chat` permission, both added here. The button is hidden
+outside Teams, and says so when a meeting does not allow sharing. Real
+stage sharing only works in a real Teams meeting.
+
+### Trying it without Teams
+
+The mock adapter can stand in for the stage, so the student's stage view can
+be checked locally. With the backend running (the Docker demo on port 8088
+will do), in `frontend/.env.local` set the switches below (the live class is
+off by default in the dev server, and the student panel stays on "Waiting for
+your lecturer" without it) and run `npm run dev`:
+
+```
+VITE_TEAMS_MOCK_ENABLED=true
+VITE_LIVE_SESSIONS_ENABLED=true
+VITE_SOCRATIC_CHAT_ENABLED=true
+VITE_MATERIAL_PIPELINE_ENABLED=true
+CLIP_BACKEND_URL=http://127.0.0.1:8088
+```
+
+The student's side panel then rests as a small paperclip with their checkpoint
+count, and opens by itself when the lecturer sends a checkpoint.
+
+1. Lecturer window, a simulated meeting: open
+   `http://localhost:5173/teams/meeting?teamsMock=1&meetingId=test-meeting`,
+   signed in as the lecturer, with a live session linked to that meeting.
+   The **Share to the meeting stage** button shows; clicking it opens the
+   stage link in a new window.
+2. Student window (another browser or incognito, signed in as a student):
+   open `http://localhost:5173/teams/meeting?teamsMock=1&meetingId=test-meeting&frame=content`.
+   This is the stage frame: the live class, full width, with the checkpoint.
+
+The mock is never available in a production build, so the Docker demo's web
+image on 8088 cannot do this; use the Vite dev server.
+
 ## Running it without Teams
 
 With the backend and frontend running:
@@ -114,15 +159,14 @@ linked class (`backend/app/services/teams_meeting_flow.py` and
   they missed), and so does everyone in the meeting chat when the
   class starts. Joins and leaves are kept as roster events, by Teams identity
   only.
-- **Lecturer updates.** Pop-ups only the lecturer sees: an alert, how many
-  answered a checkpoint (and, for multiple choice, how many were right and the
-  most common wrong answer), engagement low across the class, and a summary when
-  the class ends (who came, the share of answers given, the hardest topic). Counts and
-  course content only, never a name, at most one a minute (engagement every
-  five), and **Mute** on the update page (`/lecturer/teams/update`) stops them
-  for the rest of the class.
-- **Students.** A checkpoint arrives as a pop-up over the meeting
-  (480 by 520 pixels), never as a tab: it shows the question only, the student
+- **Lecturer updates.** Alerts, closed checkpoint results, engagement trends and the
+  end-of-class summary appear in **Class notifications**. An entry in the lecturer’s
+  Teams Activity feed opens the details on selection. The feed preview avoids student
+  details. The updated app package requests the chat-scoped `TeamsActivity.Send.Chat`
+  permission. Upload the new package and approve the permission in the meeting chat
+  where required. The side panel still shows class updates if the tenant declines it.
+- **Students.** A checkpoint arrives in the visible side panel. Otherwise, it can
+  open a pop-up over the meeting (480 by 520 pixels): it shows the question only, the student
   answers in it, and **Back to the lecture** closes it. The meeting stays on
   screen throughout. If the tenant has not granted the meeting notification
   permission, the meeting chat gets a card instead, and its **Answer now**
@@ -135,10 +179,68 @@ linked class (`backend/app/services/teams_meeting_flow.py` and
   update page shows how many of the course's students have opened C.L.I.P in
   Teams, since only they get checkpoint pop-ups.
 
-Participant events need the bot subscribed to them: in the Developer Portal,
-the bot's **Meeting event subscriptions**, tick **Participant join** and
-**Participant leave** beside meeting start and end. The manifest is unchanged:
-its permissions already cover all of this.
+For participant events, enable **Participant join** and **Participant leave** in the
+bot’s **Meeting event subscriptions** in Developer Portal.
+
+## C.L.I.P in every lecturer's meeting
+
+Without anything set up, a lecturer adds C.L.I.P to each meeting from Apps.
+After that nothing else is needed: the bot knows the meeting from its chat,
+the organiser joining a meeting with no class can get a Teams Activity entry
+asking whether it is one, and the meeting's link can still be pasted on the website. A
+short invitation link (`teams.microsoft.com/meet/<number>`) is resolved by
+Microsoft Graph for the signed-in meeting organiser. The app uses the meeting
+number and discards the passcode. Short links require `OnlineMeetings.Read.All`
+(application permission) and a Teams application access policy granting
+C.L.I.P access for the organiser. With those unavailable, link using C.L.I.P
+inside Teams or paste the full invitation link. The normal meeting
+installation and organiser checks still apply.
+
+`TEAMS_AUTO_JOIN_ENABLED=true` in the demo environment file enables automatic
+installation for qualifying classes. Recreate the Compose backend with
+`docker compose -p clip-demo -f docker-compose.demo.yml --env-file deploy/demo.env up -d backend`
+after changing it. Every
+`TEAMS_AUTO_JOIN_INTERVAL_SECONDS` (300 by default) the backend reads the next
+`TEAMS_AUTO_JOIN_DAYS` (14) of each linked lecturer's calendar and, for each
+Teams meeting they organise whose title names one of their course codes, puts
+C.L.I.P and its tab into the meeting and sends them a Teams activity notice
+saying which class it will run. The notice opens the C.L.I.P tab in that
+meeting. Meetings without a course code in the title (staff meetings,
+one-to-ones) are never touched, and students' calendars are never read.
+
+Progress is stored per meeting chat in `teams_auto_join`, so a restart
+resumes a half-finished install. Once a meeting's tab is pinned it is never
+touched again: a lecturer who removes C.L.I.P from a class meeting keeps it
+removed.
+
+It needs these Microsoft Graph **application** permissions on the C.L.I.P app
+registration, with admin consent, granted by the tenant's administrator:
+
+| Permission | For |
+|---|---|
+| `Calendars.Read` | Finding the Teams meetings a lecturer organises |
+| `TeamsAppInstallation.ReadWriteSelfForChat.All` | Adding C.L.I.P to a meeting's chat |
+| `TeamsTab.ReadWriteSelfForChat.All` | Pinning the C.L.I.P tab in the meeting, and removing a second one |
+| `OnlineMeetings.Read.All` | Resolving short invitation links (with the access policy above) |
+| `TeamsActivity.Send` | The notice to the lecturer |
+| `AppCatalog.Read.All` | Only when `TEAMS_CATALOG_APP_ID` is not set |
+
+`Calendars.Read` covers every mailbox in the tenant unless an Exchange
+application access policy limits it to a lecturers' group; do that outside a
+test tenant. `TEAMS_CATALOG_APP_ID` is the app's id in the organisation's
+catalog (Teams admin center, Manage apps, C.L.I.P, App ID), not the manifest
+id. The activity notice needs the manifest's `activities` entry, so upload
+`clip.zip` again after this version (0.3.8).
+
+The sweep reuses an existing C.L.I.P tab it can identify and serializes
+tab creation across sweeps. A class meeting that has C.L.I.P twice, because
+someone added it again from Apps, has the extra tabs removed on the next
+sweep, so the call shows one C.L.I.P icon; the first is kept, and a removed
+C.L.I.P is never put back. When the app registration lacks any of the
+permissions above, the backend log names the missing ones once after it
+starts. For a fresh meeting that still lacks C.L.I.P after the next
+sweep, check the course code in the title, the organiser's linked account,
+and the tenant app permissions, or add C.L.I.P from the meeting's Apps menu.
 
 ## Not done yet
 

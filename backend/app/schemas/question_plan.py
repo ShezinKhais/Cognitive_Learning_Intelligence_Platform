@@ -30,3 +30,7 @@ class QuestionPlanOut(BaseModel):
     selected_only: bool
     editable: bool
     items: list[LessonQuestionOut]
+
+
+class QueuedQuestion(BaseModel):
+    question_id: UUID | None

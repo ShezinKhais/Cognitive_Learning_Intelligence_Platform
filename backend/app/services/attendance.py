@@ -19,13 +19,15 @@ from __future__ import annotations
 import csv
 import io
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.models.course import Course
+from app.models.course_enrollment import CourseEnrollment
 from app.models.session import Session
 from app.models.session_participant import SessionParticipant
 from app.models.student import Student
@@ -39,7 +41,6 @@ from app.schemas.attendance import (
     CourseAttendanceRow,
     SessionAttendanceOut,
 )
-from app.services.course_membership import students_on
 
 MAX_CLASSES = 40
 JOINED = "participant_joined"
@@ -100,29 +101,78 @@ async def _seen(db: AsyncSession, session_ids: list[UUID]) -> dict[tuple[UUID, U
         key = (session_id, student_id)
         if kind == JOINED:
             seen[key].add("teams", at, at)
-        elif key in seen:
+        elif key in seen and "teams" in seen[key].sources:
             seen[key].add("teams", None, at)
     return seen
 
 
 async def _people(db: AsyncSession, course_id: UUID, extra: set[UUID]) -> list[tuple]:
-    """(student_id, name, email) for the course's students and anyone in extra."""
+    """Current members and recorded attendees, with the relevant enrolment date."""
     rows = await db.execute(
-        select(Student.student_id, User.name, User.email)
+        select(
+            Student.student_id,
+            User.name,
+            User.email,
+            Student.course_id,
+            Student.enrolled_at,
+            CourseEnrollment.added_at,
+        )
         .join(User, User.user_id == Student.user_id)
-        .where(Student.student_id.in_(students_on(course_id)) | Student.student_id.in_(extra))
+        .outerjoin(
+            CourseEnrollment,
+            (CourseEnrollment.student_id == Student.student_id)
+            & (CourseEnrollment.course_id == course_id),
+        )
+        .where(
+            (Student.course_id == course_id)
+            | CourseEnrollment.student_id.is_not(None)
+            | Student.student_id.in_(extra)
+        )
         .order_by(func.lower(User.name))
     )
-    return list(rows.tuples().all())
+    return [
+        (student, name, email, enrolled if home == course_id else added)
+        for student, name, email, home, enrolled, added in rows.tuples().all()
+    ]
+
+
+def _before_enrolment(session: Session, enrolled: date | datetime | None) -> bool:
+    # Use the class end when known. Home-course dates only have day precision,
+    # so a student added on the day still counts as eligible for that class.
+    ended = session.ended_at or session.end_time or session.start_time
+    if ended is None or enrolled is None:
+        return False
+    if isinstance(enrolled, datetime):
+        return ended < enrolled
+    return ended.date() < enrolled
+
+
+def _late_after(session: Session) -> datetime | None:
+    """From when a first join counts as late: the threshold after the class
+    started, measured from the later of its timetabled and actual start."""
+    minutes = get_settings().attendance_late_minutes
+    if minutes <= 0:
+        return None
+    started = session.start_time
+    if session.started_at is not None and (started is None or session.started_at > started):
+        started = session.started_at
+    return started + timedelta(minutes=minutes) if started else None
+
+
+def _is_late(record: _Seen | None, after: datetime | None) -> bool:
+    return bool(record and record.first and after and record.first > after)
 
 
 async def session_attendance(db: AsyncSession, session: Session) -> SessionAttendanceOut:
     seen = await _seen(db, [session.session_id])
+    late_after = _late_after(session)
     attended = {student for (_, student) in seen}
     code = await db.scalar(select(Course.code).where(Course.id == session.course_id)) or ""
     students = []
-    for student_id, name, email in await _people(db, session.course_id, attended):
+    for student_id, name, email, enrolled in await _people(db, session.course_id, attended):
         record = seen.get((session.session_id, student_id))
+        if record is None and session.status == "ended" and _before_enrolment(session, enrolled):
+            continue
         minutes = None
         if record and record.first and record.last:
             minutes = max(0, int((record.last - record.first).total_seconds() // 60))
@@ -136,6 +186,7 @@ async def session_attendance(db: AsyncSession, session: Session) -> SessionAtten
                 last_seen=record.last if record else None,
                 minutes=minutes,
                 sources=sorted(record.sources) if record else [],
+                late=_is_late(record, late_after),
             )
         )
     return SessionAttendanceOut(
@@ -144,6 +195,8 @@ async def session_attendance(db: AsyncSession, session: Session) -> SessionAtten
         course_code=code,
         starts_at=session.start_time,
         present=sum(row.present for row in students),
+        late=sum(row.late for row in students),
+        late_minutes=get_settings().attendance_late_minutes,
         total=len(students),
         students=students,
     )
@@ -166,8 +219,15 @@ async def course_attendance(db: AsyncSession, course: Course) -> CourseAttendanc
     seen = await _seen(db, ids)
     attended = {student for (_, student) in seen}
     students = []
-    for student_id, name, email in await _people(db, course.id, attended):
+    late_after = {s.session_id: _late_after(s) for s in classes}
+    for student_id, name, email, enrolled in await _people(db, course.id, attended):
         marks = [(sid, student_id) in seen for sid in ids]
+        late = [_is_late(seen.get((sid, student_id)), late_after[sid]) for sid in ids]
+        not_yet_enrolled = [
+            session.session_id
+            for session, present in zip(classes, marks, strict=True)
+            if not present and _before_enrolment(session, enrolled)
+        ]
         students.append(
             CourseAttendanceRow(
                 student_id=student_id,
@@ -175,6 +235,9 @@ async def course_attendance(db: AsyncSession, course: Course) -> CourseAttendanc
                 email=email,
                 attended=sum(marks),
                 classes=marks,
+                late=late,
+                late_count=sum(late),
+                not_yet_enrolled=not_yet_enrolled,
             )
         )
     return CourseAttendanceOut(
@@ -194,16 +257,32 @@ def course_csv(attendance: CourseAttendanceOut) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(
-        ["student", "email", "attended", "of"]
+        ["student", "email", "attended", "late", "of"]
         + [
             _safe(f"{c.starts_at:%Y-%m-%d} {c.title}" if c.starts_at else c.title)
             for c in attendance.classes
         ]
     )
     for row in attendance.students:
+        not_yet_enrolled = set(row.not_yet_enrolled)
+        lateness = row.late or [False] * len(row.classes)
+        marks = [
+            "not yet enrolled"
+            if session.session_id in not_yet_enrolled
+            else ("late" if late else "present")
+            if mark
+            else "absent"
+            for session, mark, late in zip(attendance.classes, row.classes, lateness, strict=True)
+        ]
         writer.writerow(
-            [_safe(row.name), _safe(row.email), row.attended, len(row.classes)]
-            + ["present" if mark else "absent" for mark in row.classes]
+            [
+                _safe(row.name),
+                _safe(row.email),
+                row.attended,
+                row.late_count,
+                len(row.classes) - len(not_yet_enrolled),
+            ]
+            + marks
         )
     return "﻿" + out.getvalue()
 

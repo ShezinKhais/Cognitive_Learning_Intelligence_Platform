@@ -22,7 +22,7 @@ dependencies = [
     "python-pptx>=1.0",           # PPTX extraction
     "python-docx>=1.1",           # DOCX extraction
     "pillow>=10.0",               # resizing images for captioning (python-pptx needs it too)
-    "rapidfuzz>=3.10",            # match Teams display names against the admin roster
+    "rapidfuzz>=3.10",            # fuzzy text matching: free-text answers, generation, OCR scoring
     "openpyxl>=3.1",              # timetable/roster .xlsx parsing
     "reportlab>=4.2",             # session report PDFs
 ]
@@ -31,6 +31,7 @@ dependencies = [
 extraction = ["docling>=2.0"]
 transcription = ["faster-whisper>=1.2,<2"]
 dev = [
+    "numpy>=1.26,<3",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",

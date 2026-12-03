@@ -2,11 +2,9 @@
 
 - Students are told when a checkpoint opens, with how long it stays open.
 - The session's lecturer gets short updates while they teach: an alert, how
-  many answered a checkpoint, engagement dropping across the class. Each is
-  a pop-up only they see, so they need not stop sharing to open C.L.I.P.
-  Updates carry counts and course content, never a student's name, since a
-  pop-up can appear on a shared screen. They are spaced out, and the
-  lecturer can mute them for the rest of the class.
+  many answered a checkpoint or engagement dropping across the class.
+  Updates stay in the side panel and may appear in the lecturer's Teams
+  Activity feed. Opening the details is the lecturer's choice.
 - Whoever joins a meeting whose class is running gets a pop-up opening
   C.L.I.P.
 - When the class ends, the meeting chat is told where students can review it.
@@ -19,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
@@ -40,8 +39,14 @@ from app.models.teams_meeting_link import MAX_TEAMS_MEETING_ID_LENGTH, TeamsMeet
 from app.models.teams_meeting_reference import TeamsMeetingReference
 from app.models.teams_user_mapping import TeamsUserMapping
 from app.models.user import User
-from app.schemas.meetings import TeamsActivity, activity_meeting_id
-from app.services import class_glance
+from app.realtime.hub import hub
+from app.schemas.meetings import (
+    TeamsActivity,
+    activity_meeting_id,
+    meeting_chat_thread,
+    meeting_id_for_thread,
+)
+from app.services import class_glance, transcript_minutes
 from app.services.course_membership import students_on
 
 log = logging.getLogger("clip.teams.notifications")
@@ -81,8 +86,26 @@ def panel_url(base: str, session_id: UUID, path: str = "/teams/meeting") -> str:
     return f"{parsed.scheme}://{parsed.netloc}{path}?{query}"
 
 
+def checkpoint_panel_url(
+    base: str,
+    session_id: UUID,
+    question_id: UUID | None = None,
+    expires_at: float | None = None,
+) -> str:
+    target = panel_url(base, session_id)
+    if question_id is not None and expires_at is not None:
+        target += "&" + urlencode({"questionId": str(question_id), "expiresAt": expires_at})
+    return target + "&view=dialog"
+
+
+def class_setup_url(base: str, meeting_id: str) -> str:
+    """The lecturer's pop-up for a meeting with no class yet: is this one?"""
+    origin = panel_url(base, UUID(int=0), "/lecturer/teams/meeting").split("?", 1)[0]
+    return f"{origin}?{urlencode({'meetingId': meeting_id, 'view': 'dialog'})}"
+
+
 def update_url(base: str, session_id: UUID) -> str:
-    """The lecturer's update pop-up: the latest updates and the mute switch."""
+    """The lecturer's notification details and mute switch."""
     return panel_url(base, session_id, "/lecturer/teams/update")
 
 
@@ -165,8 +188,17 @@ def checkpoint_dialog_for(activity_value: object, settings: Settings) -> dict | 
     if not isinstance(target, str):
         return None
     try:
-        session_id = UUID(parse_qs(urlsplit(target).query).get("sessionId", [""])[0])
-        own = panel_url(settings.teams_app_base_url, session_id) + "&view=dialog"
+        query = parse_qs(urlsplit(target).query)
+        session_id = UUID(query.get("sessionId", [""])[0])
+        question_id, expires_at = None, None
+        if "questionId" in query or "expiresAt" in query:
+            question_id = UUID(query.get("questionId", [""])[0])
+            expires_at = float(query.get("expiresAt", [""])[0])
+            if not math.isfinite(expires_at):
+                return None
+            if expires_at <= time.time():
+                return checkpoint_dialog(panel_url(settings.teams_app_base_url, session_id))
+        own = checkpoint_panel_url(settings.teams_app_base_url, session_id, question_id, expires_at)
     except ValueError:
         return None
     return checkpoint_dialog(own)
@@ -211,6 +243,11 @@ async def remember_reference(db, activity: TeamsActivity, settings: Settings) ->
     meeting_id = activity_meeting_id(activity)
     conversation_id = conversation.get("id") if isinstance(conversation, dict) else None
     tenant_id = tenant.get("id") if isinstance(tenant, dict) else None
+    if meeting_id is None and "meeting" not in data and activity.type != "event":
+        # C.L.I.P being added to a meeting, and most messages in its chat,
+        # name only the chat. The meeting's id follows from it.
+        thread = meeting_chat_thread(conversation_id)
+        meeting_id = meeting_id_for_thread(thread) if thread else None
     if (
         not isinstance(meeting_id, str)
         or not meeting_id
@@ -252,12 +289,10 @@ class CheckpointNotice:
 
 @dataclass(frozen=True)
 class AlertNotice:
-    """An update for the session's lecturer. The pop-up's title is the update
-    itself, and it opens the update page, which lists the latest ones.
+    """An Activity feed entry pointing to the lecturer's update page.
 
-    An update that is not an alert waits delay seconds first, and is dropped
-    if another pop-up went out meanwhile: a checkpoint closing and the alert
-    it raises are one interruption, not two."""
+    A delayed checkpoint update is coalesced with a related alert.
+    """
 
     session_id: UUID
     closes_at: float
@@ -357,8 +392,7 @@ class TeamsNotifications:
         return held
 
     def update_lecturer(self, session_id: UUID, kind: str, text: str) -> None:
-        """Keep an update for the lecturer's update page, and pop it up unless
-        they muted updates or were told something moments ago."""
+        """Keep the update and notify the lecturer's Activity feed when enabled."""
         held = self._held(session_id)
         held.recent.appendleft(LecturerUpdate(datetime.now(UTC), kind, _title(text)))
         if held.muted:
@@ -435,7 +469,7 @@ class TeamsNotifications:
             self._start(LastCallNotice(session_id, question_id, frozenset(user_ids), closes_at))
 
     def enqueue_class_ended(self, session_id: UUID) -> None:
-        self.forget(session_id)
+        self.alerted_at.pop(session_id, None)
         self._start(EndedNotice(session_id, time.time() + ALERT_SEND_SECONDS))
 
     def _start(
@@ -532,7 +566,9 @@ class TeamsNotifications:
     async def send(self, notice: CheckpointNotice, settings: Settings) -> None:
         if not settings.teams_configured:
             return
-        dialog_target = panel_url(settings.teams_app_base_url, notice.session_id) + "&view=dialog"
+        dialog_target = checkpoint_panel_url(
+            settings.teams_app_base_url, notice.session_id, notice.question_id, notice.closes_at
+        )
         async with get_session_factory()() as db:
             row = (
                 await db.execute(
@@ -571,6 +607,7 @@ class TeamsNotifications:
                             Student.student_id.in_(students_on(session.course_id)),
                             User.role == "student",
                             User.active.is_(True),
+                            TeamsUserMapping.user_id.not_in(hub.visible_panels(notice.session_id)),
                         )
                     )
                 ).all()
@@ -588,7 +625,7 @@ class TeamsNotifications:
             # screen. A chat message as well made Teams announce it twice, and
             # its link opened the app's full tab, minimising the meeting.
             try:
-                await _targeted_popup(
+                await targeted_popup(
                     client,
                     base,
                     headers,
@@ -634,15 +671,15 @@ class TeamsNotifications:
             response.raise_for_status()
 
     async def send_alert(self, notice: AlertNotice, settings: Settings) -> None:
-        """Pop the lecturer's panel up in the meeting. Only the session's own
-        lecturer is told, and only once their Teams account is linked."""
+        """Send a private Activity feed notification with a click-to-open dialog."""
         if not settings.teams_configured:
             return
         target = update_url(settings.teams_app_base_url, notice.session_id)
         async with get_session_factory()() as db:
             row = (
                 await db.execute(
-                    select(TeamsMeetingLink, TeamsMeetingReference, TeamsUserMapping)
+                    select(TeamsMeetingReference, TeamsUserMapping)
+                    .select_from(TeamsMeetingLink)
                     .join(Session, Session.session_id == TeamsMeetingLink.session_id)
                     .join(
                         TeamsMeetingReference,
@@ -652,7 +689,7 @@ class TeamsNotifications:
                     .join(TeamsUserMapping, TeamsUserMapping.user_id == User.user_id)
                     .where(
                         Session.session_id == notice.session_id,
-                        Session.status == "active",
+                        Session.status.in_(("active", "ended")),
                         User.active.is_(True),
                         TeamsUserMapping.tenant_id == settings.tenant_id,
                     )
@@ -660,29 +697,12 @@ class TeamsNotifications:
             ).first()
             if row is None:
                 return
-            link, reference, mapping = row
-            if reference.tenant_id != settings.tenant_id:
+            reference, mapping = row
+            chat_id = meeting_chat_thread(reference.conversation_id)
+            if reference.tenant_id != settings.tenant_id or chat_id is None:
                 return
-            base = connector_url(reference.service_url)
-            meeting_id, conversation_id = link.meeting_id, reference.conversation_id
-            lecturer = {mapping.teams_user_id}
-        async with httpx.AsyncClient(timeout=4, follow_redirects=False) as client:
-            token = await self.access_token(client, settings)
-            headers = {"Authorization": f"Bearer {token}"}
-            # Only while they are in this meeting's roster.
-            recipients = await _meeting_members(client, base, headers, conversation_id, lecturer)
-            if not recipients:
-                return
-            await _targeted_popup(
-                client,
-                base,
-                headers,
-                meeting_id,
-                recipients,
-                title=notice.title,
-                url=target,
-                closes_at=notice.closes_at,
-            )
+            lecturer_id = mapping.teams_user_id
+        await send_lecturer_activity(settings, chat_id, lecturer_id, "Class update ready", target)
 
     async def send_welcome(self, notice: WelcomeNotice, settings: Settings) -> None:
         """Open C.L.I.P for people in a running class, except its lecturer."""
@@ -744,7 +764,7 @@ class TeamsNotifications:
                 }
             if not recipients:
                 return
-            await _targeted_popup(
+            await targeted_popup(
                 client,
                 base,
                 headers,
@@ -794,7 +814,9 @@ class TeamsNotifications:
                     await db.scalars(
                         select(TeamsUserMapping.teams_user_id).where(
                             TeamsUserMapping.tenant_id == settings.tenant_id,
-                            TeamsUserMapping.user_id.in_(notice.user_ids),
+                            TeamsUserMapping.user_id.in_(
+                                notice.user_ids - hub.visible_panels(notice.session_id)
+                            ),
                         )
                     )
                 ).all()
@@ -809,14 +831,19 @@ class TeamsNotifications:
             recipients = await _meeting_members(client, base, headers, conversation_id, entra)
             if not recipients or time.time() >= notice.closes_at:
                 return
-            await _targeted_popup(
+            await targeted_popup(
                 client,
                 base,
                 headers,
                 meeting_id,
                 recipients,
                 title=f"Last call: {seconds_left(notice.closes_at)} seconds left on the checkpoint",
-                url=panel_url(settings.teams_app_base_url, notice.session_id) + "&view=dialog",
+                url=checkpoint_panel_url(
+                    settings.teams_app_base_url,
+                    notice.session_id,
+                    notice.question_id,
+                    notice.closes_at,
+                ),
                 closes_at=notice.closes_at,
                 **CHECKPOINT_DIALOG,
             )
@@ -852,20 +879,9 @@ class TeamsNotifications:
             )
             # The lecturer's summary is extra: if any of it cannot be read, the
             # students' card still goes out.
-            summary = lecturer = meeting_id = None
+            summary = None
             try:
                 summary = _title(await class_glance.class_summary(db, session))
-                lecturer = await db.scalar(
-                    select(TeamsUserMapping.teams_user_id).where(
-                        TeamsUserMapping.user_id == session.instructor_id,
-                        TeamsUserMapping.tenant_id == settings.tenant_id,
-                    )
-                )
-                meeting_id = await db.scalar(
-                    select(TeamsMeetingLink.meeting_id).where(
-                        TeamsMeetingLink.session_id == notice.session_id
-                    )
-                )
             except Exception:
                 log.warning("Could not build the class summary for the lecturer")
         if summary:
@@ -875,25 +891,6 @@ class TeamsNotifications:
             )
         async with httpx.AsyncClient(timeout=4, follow_redirects=False) as client:
             token = await self.access_token(client, settings)
-            if summary and lecturer and meeting_id:
-                headers = {"Authorization": f"Bearer {token}"}
-                try:
-                    present = await _meeting_members(
-                        client, base, headers, conversation_id, {lecturer}
-                    )
-                    if present:
-                        await _targeted_popup(
-                            client,
-                            base,
-                            headers,
-                            meeting_id,
-                            present,
-                            title=summary,
-                            url=update_url(settings.teams_app_base_url, notice.session_id),
-                            closes_at=notice.closes_at,
-                        )
-                except httpx.HTTPError:
-                    log.warning("Teams class summary pop-up was not delivered")
             response = await client.post(
                 base + f"v3/conversations/{quote(conversation_id, safe='')}/activities",
                 headers={"Authorization": f"Bearer {token}"},
@@ -906,6 +903,42 @@ class TeamsNotifications:
                 },
             )
             response.raise_for_status()
+        if summary and not self._held(notice.session_id).muted:
+            try:
+                await self.send_alert(
+                    AlertNotice(notice.session_id, notice.closes_at, summary), settings
+                )
+            except (httpx.HTTPError, ValueError, transcript_minutes.TranscriptUnavailable):
+                log.warning("Teams class summary notification could not reach the Activity feed.")
+
+
+async def send_lecturer_activity(
+    settings: Settings, chat_id: str, lecturer_id: str, title: str, target: str
+) -> None:
+    """Send a quiet feed entry. The dialog is opened by Teams on selection."""
+    thread = meeting_chat_thread(chat_id)
+    if thread is None:
+        return
+    link_query = urlencode({"url": target, "title": title, "width": 480, "height": 600})
+    deep_link = f"https://teams.microsoft.com/l/task/{UUID(settings.teams_app_id)}?{link_query}"
+    chat_url = f"{transcript_minutes.GRAPH}/chats/{quote(thread, safe='')}"
+    async with httpx.AsyncClient(timeout=4, follow_redirects=False) as client:
+        token = await transcript_minutes.graph_token(client, settings)
+        response = await client.post(
+            f"{chat_url}/sendActivityNotification",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "topic": {"source": "text", "value": title, "webUrl": deep_link},
+                "activityType": "clipClassUpdate",
+                "previewText": {"content": title},
+                "recipient": {
+                    "@odata.type": "microsoft.graph.aadUserNotificationRecipient",
+                    "userId": str(UUID(lecturer_id)),
+                },
+                "templateParameters": [],
+            },
+        )
+        response.raise_for_status()
 
 
 async def _meeting_members(
@@ -956,7 +989,7 @@ async def _chat_members(
     return recipients
 
 
-async def _targeted_popup(
+async def targeted_popup(
     client: httpx.AsyncClient,
     base: str,
     headers: dict[str, str],
