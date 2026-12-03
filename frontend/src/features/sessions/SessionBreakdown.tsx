@@ -4,6 +4,7 @@ import { Download } from 'lucide-react'
 import { ApiError, authenticatedFetch } from '../../api'
 import { buttonStyles } from '../../components/ui/button'
 import type { QuestionBreakdown, StudentBreakdown } from './sessionsApi'
+import { HIGH_FROM, LOW_BELOW, MIN_MARKED, performanceGroups, type PerformanceEntry } from './performance'
 
 const percent = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '–')
 
@@ -127,5 +128,71 @@ export function DownloadResults({ sessionId, title }: { sessionId: string; title
         </p>
       )}
     </>
+  )
+}
+
+/** The students who did best and those who may need support, from how many of
+ * their marked answers were right. See performance.ts for the rules. */
+export function PerformanceSummary({ students }: { students: StudentBreakdown[] }) {
+  const { high, low, tooFew } = performanceGroups(students)
+  if (students.length === 0) {
+    return <p className="text-muted-foreground">No student answered in this session.</p>
+  }
+  return (
+    <>
+      <div className="grid gap-6 md:grid-cols-2">
+        <PerformanceList
+          title="High performing"
+          tone="text-success"
+          entries={high}
+          empty={`No student got ${Math.round(HIGH_FROM * 100)}% or more right.`}
+        />
+        <PerformanceList
+          title="May need support"
+          tone="text-critical"
+          entries={low}
+          empty={`No student got less than ${Math.round(LOW_BELOW * 100)}% right.`}
+        />
+      </div>
+      {tooFew > 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          {tooFew} {tooFew === 1 ? 'student had' : 'students had'} fewer than {MIN_MARKED} marked answers, so{' '}
+          {tooFew === 1 ? 'is' : 'are'} not placed in either group.
+        </p>
+      )}
+    </>
+  )
+}
+
+function PerformanceList({
+  title,
+  tone,
+  entries,
+  empty,
+}: {
+  title: string
+  tone: string
+  entries: PerformanceEntry[]
+  empty: string
+}) {
+  return (
+    <section>
+      <h3 className={`font-semibold ${tone}`}>{title}</h3>
+      {entries.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ol className="mt-2 divide-y divide-border">
+          {entries.map(({ student, score }) => (
+            <li key={student.student_id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+              <span className="font-semibold">{student.name}</span>
+              <span className="tabular-nums text-muted-foreground">
+                {student.correct} of {student.marked} right ({Math.round(score * 100)}%)
+                {student.missed > 0 && `, ${student.missed} missed`}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   )
 }

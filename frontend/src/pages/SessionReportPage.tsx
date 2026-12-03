@@ -10,9 +10,10 @@ import { difficultyLabel, type TopicDifficulty } from '../features/intelligence/
 import { getSessionTopics } from '../features/intelligence/topicRecoveryApi'
 import SessionStrip, { StripLegend } from '../features/sessions/SessionStrip'
 import { formatWhen, statusLabel, statusTone } from '../features/sessions/format'
-import { DownloadResults, QuestionTable, StudentTable } from '../features/sessions/SessionBreakdown'
+import { DownloadResults, PerformanceSummary, QuestionTable, StudentTable } from '../features/sessions/SessionBreakdown'
 import {
   getBreakdown,
+  getCameraSummary,
   getSession,
   listAllResponses,
   type SessionBreakdown,
@@ -21,6 +22,8 @@ import {
 } from '../features/sessions/sessionsApi'
 import { stripFromDeliveries } from '../features/sessions/strip'
 import { SessionAttendancePanel } from '../features/courses/Attendance'
+import CameraResults from '../features/sessions/CameraResults'
+import { cameraResultsReady, type CameraSummary } from '../features/sessions/camera'
 
 
 export default function SessionReportPage() {
@@ -34,6 +37,7 @@ function SessionResults({ sessionId }: { sessionId: string }) {
   const [topics, setTopics] = useState<TopicDifficulty[] | null>(null)
   const [breakdown, setBreakdown] = useState<SessionBreakdown | null>()
   const [breakdownAttempt, setBreakdownAttempt] = useState(0)
+  const [camera, setCamera] = useState<CameraSummary | null>(null)
   const [error, setError] = useState<Problem | null>(null)
 
   useEffect(() => {
@@ -48,6 +52,8 @@ function SessionResults({ sessionId }: { sessionId: string }) {
       .catch((caught: unknown) => {
         if (!cancelled) setError(problemOf(caught, 'This session could not be loaded.'))
       })
+    // The camera summary is extra detail: the page works without it.
+    getCameraSummary(sessionId).then((found) => !cancelled && setCamera(found), () => {})
     return () => {
       cancelled = true
     }
@@ -140,10 +146,31 @@ function SessionResults({ sessionId }: { sessionId: string }) {
           )}
         </Panel>
 
+        {(camera || !cameraResultsReady(session.status)) && (
+          <Panel
+            title="Camera results"
+            description="Whether the camera worked in this session, for the class as a whole."
+            className="mb-6"
+          >
+            {camera ? (
+              <CameraResults camera={camera} />
+            ) : (
+              <p className="text-muted-foreground">Camera results are shown once the session has ended.</p>
+            )}
+          </Panel>
+        )}
+
         {breakdown && (
           <>
             <Panel title="Question by question" description="In the order they were asked. The right answer is in green." className="mb-6">
               <QuestionTable questions={breakdown.questions} />
+            </Panel>
+            <Panel
+              title="Highest and lowest performing students"
+              description="From each student's marked answers. Use it to see who to check in with, not as a grade."
+              className="mb-6"
+            >
+              <PerformanceSummary students={breakdown.students} />
             </Panel>
             <Panel title="Students" description="Everyone who answered or missed a question." className="mb-6">
               <StudentTable students={breakdown.students} />

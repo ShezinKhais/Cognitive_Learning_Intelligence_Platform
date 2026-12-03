@@ -49,6 +49,14 @@ class AttentionSignalSummary(Base):
         CheckConstraint(
             _unit_interval("speaking_ratio"), name="ck_attention_signal_summary_speaking_ratio"
         ),
+        CheckConstraint(
+            "face_seconds IS NULL OR face_seconds >= 0",
+            name="ck_attention_signal_summary_face_seconds",
+        ),
+        CheckConstraint(
+            "gaze_seconds IS NULL OR gaze_seconds >= 0",
+            name="ck_attention_signal_summary_gaze_seconds",
+        ),
     )
 
     summary_id: Mapped[uuid.UUID] = mapped_column(
@@ -74,6 +82,10 @@ class AttentionSignalSummary(Base):
     gaze_on_screen_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
     face_present_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
     speaking_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # How long the camera's face and gaze readings covered in this window, which
+    # can be less than window_seconds. NULL on rows stored before they were kept.
+    face_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gaze_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

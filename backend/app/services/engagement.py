@@ -1,14 +1,17 @@
-"""Camera-free engagement scoring v2, dynamic prompt gating and class
-comprehension alerts.
+"""Engagement scoring v2 (works with or without a camera), dynamic prompt
+gating and class comprehension alerts.
 
 Owner: Cyber 1, Phases 3 and 6. The live classroom (app.realtime.classroom)
 feeds these functions what it already observes and acts on what they return.
 
-Camera-free: the score is built from participation the server sees for
+Works without a camera: the score is built from participation the server sees for
 itself -- questions attempted out of those the student was actually shown,
 how quickly answers arrived within the response window, and how the student
 answered attention prompts. Gaze and face presence are optional extras from a
-client `signal.attention` event; nothing depends on them.
+client `signal.attention` event; nothing depends on them. When a student
+shares their camera, they are scored at VISUAL_WEIGHT (half a participation
+signal). Comprehension never uses them. After the session the lecturer sees
+the class camera totals in camera_summary.py (Results page and PDF report).
 
 Fairness (Phase 6), the judgment calls:
 

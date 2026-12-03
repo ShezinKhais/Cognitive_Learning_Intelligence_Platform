@@ -25,6 +25,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from app.schemas.camera import CameraVerdict
 from app.schemas.report import SessionReport
 
 _MARGIN = 18 * mm
@@ -75,8 +76,12 @@ def render_pdf(report: SessionReport) -> bytes:
             ),
             _text("Topics, hardest first", "Heading2"),
             *_topics(report),
+            _text("Highest and lowest performing students", "Heading2"),
+            *_students(report),
             _text("Alerts raised", "Heading2"),
             *_alerts(report),
+            _text("Camera results", "Heading2"),
+            *_camera(report),
             Spacer(1, 6 * mm),
             _text(
                 "Comprehension and engagement are reported separately and never combined. "
@@ -122,6 +127,56 @@ def _topics(report: SessionReport) -> list:
     ]
 
 
+def _student_rows(entries: list) -> list[list[object]]:
+    return [
+        [
+            e.name,
+            f"{e.correct} of {e.marked} ({round(e.score * 100)}%)",
+            e.missed,
+        ]
+        for e in entries
+    ]
+
+
+def _students(report: SessionReport) -> list:
+    groups = report.students
+    if groups is None:
+        return [_text("Student results were not available for this report.")]
+    if not groups.students:
+        return [_text("No student answered in this session.")]
+    header = ["Student", "Right", "Missed"]
+    shares = (0.5, 0.3, 0.2)
+    parts: list = [_text("High performing", "Heading4")]
+    parts.append(
+        _table(header, shares, _student_rows(groups.high))
+        if groups.high
+        else _text(f"No student got {round(groups.high_from * 100)}% or more right.")
+    )
+    parts.append(_text("May need support", "Heading4"))
+    parts.append(
+        _table(header, shares, _student_rows(groups.low))
+        if groups.low
+        else _text(f"No student got less than {round(groups.low_below * 100)}% right.")
+    )
+    if groups.too_few:
+        one = groups.too_few == 1
+        who, verb = ("student had", "is") if one else ("students had", "are")
+        parts.append(
+            _text(
+                f"{groups.too_few} {who} fewer than {groups.min_marked} marked answers, "
+                f"so {verb} not placed in either group."
+            )
+        )
+    parts.append(
+        _text(
+            "From marked answers only, never from engagement or the camera. A prompt to "
+            "check in with a student, not a grade.",
+            "Italic",
+        )
+    )
+    return parts
+
+
 def _alerts(report: SessionReport) -> list:
     if not report.alerts:
         return [_text("No alerts were raised in this session.")]
@@ -141,6 +196,73 @@ def _alerts(report: SessionReport) -> list:
             ],
         )
     ]
+
+
+_VERDICT = {
+    CameraVerdict.WORKED: "Camera worked.",
+    CameraVerdict.FACE_RARELY_FOUND: (
+        "Cameras were on, but rarely found a face. Lighting or camera placement may need a look."
+    ),
+    CameraVerdict.TOO_LITTLE_DATA: (
+        "Too little camera data to say whether the camera worked: too few students shared one, "
+        "or faces were looked for too briefly."
+    ),
+    CameraVerdict.NO_DATA: "No camera data this session.",
+}
+
+
+def _percent(ratio: float | None) -> str:
+    return "not shown" if ratio is None else f"{round(ratio * 100)}%"
+
+
+def _camera(report: SessionReport) -> list:
+    camera = report.camera
+    if camera is None:
+        return [_text("Camera results are shown once the session has ended.")]
+    verdict = _VERDICT[camera.verdict]
+    if camera.verdict is CameraVerdict.NO_DATA and not camera.monitoring_enabled:
+        verdict = "No camera data: engagement monitoring was off for this session."
+    parts: list = [
+        _text(verdict),
+        _table(
+            ["Shared camera", "Minutes of camera data", "Face found", "Looking at screen"],
+            (0.25, 0.25, 0.25, 0.25),
+            [
+                [
+                    f"{camera.students_with_camera} of {camera.students_total} students",
+                    "not shown" if camera.camera_minutes is None else f"{camera.camera_minutes:g}",
+                    _percent(camera.face_found_ratio),
+                    _percent(camera.gaze_on_screen_ratio),
+                ]
+            ],
+        ),
+    ]
+    if camera.per_minute:
+        parts += [
+            Spacer(1, 2 * mm),
+            _table(
+                ["Minute", "Cameras", "Face found", "Looking at screen"],
+                (0.25, 0.25, 0.25, 0.25),
+                [
+                    [
+                        _when(m.minute),
+                        m.students,
+                        _percent(m.face_found_ratio),
+                        _percent(m.gaze_on_screen_ratio),
+                    ]
+                    for m in camera.per_minute
+                ],
+            ),
+        ]
+    parts.append(
+        _text(
+            f"Class totals only; no student is named. A figure is shown only when at least "
+            f"{camera.min_students} students contributed to it. The camera is an optional extra "
+            "in engagement estimates. It never affects comprehension or marks.",
+            "Italic",
+        )
+    )
+    return parts
 
 
 def _text(text: str, style: str = "BodyText") -> Paragraph:

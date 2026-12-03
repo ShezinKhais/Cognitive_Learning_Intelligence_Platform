@@ -413,3 +413,37 @@ faces, and the report says the bar was not met.
 under the agreed bar for **every** participant and condition, and Cyber 1 has
 signed off fairness across skin tones, lighting and cameras. Add a spoof check
 to Cyber 2's device checklist (#160) at the same time.
+
+## How a lecturer sees that the camera worked
+
+During class, each student's browser sends camera numbers (face found, looking at the screen) every few seconds. It never sends pictures. They feed the live engagement score as an optional extra at half the weight of participation (`app/services/engagement.py`). Comprehension never uses them. Each minute is also stored as one row per student in `attention_signal_summary`, together with how many seconds the face and gaze readings actually covered (`face_seconds`, `gaze_seconds`).
+
+After the session has ended, `app/services/camera_summary.py` turns those rows into class totals. They are not served while the session is running. The totals are: students who shared a camera, out of those who joined; minutes of camera data; the share of face-reading time a face was found; and the share of gaze-reading time spent looking at the screen. There is also a verdict:
+
+- **Camera worked**: at least 3 students' cameras looked for faces, for at least 5 minutes in all, and found one at least half of that time.
+- **Faces rarely found**: the same evidence, but a face was found less than half the time, which points to lighting or camera placement.
+- **Too little data**: cameras were shared, but by fewer than 3 students or too briefly to judge.
+- **No camera data**: nobody shared a camera, or engagement monitoring was off.
+
+Privacy and validity rules:
+
+- No student is named.
+- No figure built from readings is shown unless at least 3 students contributed to it. The rule applies to each measure separately, for the totals and for each minute. Only the count of students who shared a camera is always shown.
+- Each reading is weighted by the seconds its sensor actually reported, not by the whole window. Rows stored before those seconds were kept are left out.
+- A student with the camera off counts as "did not share", never as 0%.
+- The minute-by-minute chart places each minute at its real time and breaks the line where minutes are missing.
+
+The lecturer sees the results on the session's **Results** page (`GET /sessions/{id}/camera`) and in the **Session report** and its PDF. `tests/test_camera_summary.py` covers each rule.
+
+### Known limitations of the camera results (tracked)
+
+These were raised in review of the camera results (#345). They are accepted for now, and listed here so they are not lost.
+
+1. **Inferring one student from the totals.** The 3-student minimum stops a single student's reading being shown on its own. It does not stop someone working one out by subtraction:
+   - A lecturer who knows how two of three students behaved can deduce the third.
+   - Comparing a minute with one that has one more or one fewer student shows the difference.
+   - Comparing two sessions with almost the same class does the same.
+
+   Possible future steps: raise the minimum, round the figures, or hide a minute whose class differs by only one student from the minute next to it. Until then, the panel says the figures are class totals, and they must not be used to judge an individual.
+2. **Older sessions look like "no camera data".** Rows saved before `face_seconds` and `gaze_seconds` were kept are left out, because their real durations are unknown. A session recorded before this change therefore shows *No camera data*, even if students had their cameras on. The results do not yet tell "readings exist but cannot be weighted" apart from "nobody shared a camera". A future change could report how many older rows were set aside.
+3. **Small samples in the performance summary.** The Results page's highest/lowest performers panel (`frontend/src/features/sessions/performance.ts`) places a student once they have 2 marked answers (`MIN_MARKED`). With so few answers a single lucky or unlucky answer can move a student between groups. Treat it as a prompt to look, not a judgement. This panel uses answers only, never camera or engagement readings.

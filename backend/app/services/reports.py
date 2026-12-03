@@ -46,9 +46,10 @@ from app.schemas.report import (
     SessionReport,
 )
 from app.schemas.session import SessionStatus, TopicDifficultyOut
-from app.services import alert_store
+from app.services import alert_store, camera_summary, session_breakdown
 from app.services.jobs import INTERNAL_ERROR, INTERRUPTED_ERROR
 from app.services.report_pdf import render_pdf
+from app.services.student_performance import performance_groups
 
 log = logging.getLogger("clip.reports")
 
@@ -97,6 +98,10 @@ class DatabaseReportBuilder:
                 ),
                 topics=[TopicDifficultyOut.model_validate(t) for t in topics],
                 alerts=await alert_store.list_session_alerts(db, session_id),
+                camera=await camera_summary.build_if_finished(db, session_id),
+                students=performance_groups(
+                    (await session_breakdown.build(db, session_id)).students
+                ),
             )
 
 

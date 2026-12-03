@@ -26,6 +26,9 @@ class WindowSummary:
     gaze_on_screen_ratio: float | None
     face_present_ratio: float | None
     speaking_ratio: float | None
+    # Seconds the face and gaze readings covered; None when none were sent.
+    face_seconds: float | None = None
+    gaze_seconds: float | None = None
 
 
 def _weighted_mean(pairs: list[tuple[float, float]]) -> float | None:
@@ -62,6 +65,8 @@ def summarise(signals: Sequence[AttentionSignalPayload]) -> WindowSummary:
         gaze_on_screen_ratio=_weighted_mean(gaze),
         face_present_ratio=_weighted_mean(face),
         speaking_ratio=_weighted_mean(speaking),
+        face_seconds=sum(seconds for _, seconds in face) if face else None,
+        gaze_seconds=sum(seconds for _, seconds in gaze) if gaze else None,
     )
 
 
@@ -83,6 +88,8 @@ async def save_summary(
         gaze_on_screen_ratio=summary.gaze_on_screen_ratio,
         face_present_ratio=summary.face_present_ratio,
         speaking_ratio=summary.speaking_ratio,
+        face_seconds=summary.face_seconds,
+        gaze_seconds=summary.gaze_seconds,
     )
     db.add(row)
     await db.flush()
