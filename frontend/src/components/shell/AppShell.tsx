@@ -7,6 +7,8 @@ import type { CurrentUser } from '../../api'
 import { signOutToLogin } from '../../features/realtime/tokenRefusal'
 import { Wordmark as Brand } from '../brand/ClipMark'
 import { cn } from '../ui/cn'
+import { FrameBack } from '../ui/primitives'
+import { PageBackContext } from './pageBack'
 import NotificationBell from '../../features/notifications/NotificationBell'
 import ChangePasswordDialog from './ChangePasswordDialog'
 import IntroOverlay from './IntroOverlay'
@@ -25,6 +27,8 @@ import ThemeSwitch from './ThemeSwitch'
 export default function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  // Whether the page names its own parent, so the frame's arrow stays out.
+  const [pageOwnsBack, setPageOwnsBack] = useState(false)
   const [jumping, setJumping] = useState(false)
   const items = NAVIGATION[user.role] ?? []
   const current = currentItem(user.role, pathname)
@@ -156,7 +160,10 @@ export default function AppShell({ user, children }: { user: CurrentUser; childr
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            {children}
+            <PageBackContext.Provider value={setPageOwnsBack}>
+              {!pageOwnsBack && <FrameBack />}
+              {children}
+            </PageBackContext.Provider>
           </motion.div>
           <footer className="mt-auto px-4 pb-4 pt-8 text-center text-xs text-muted-foreground">
             <Link to="/privacy" className="underline-offset-2 hover:text-foreground hover:underline">Privacy notice</Link>
