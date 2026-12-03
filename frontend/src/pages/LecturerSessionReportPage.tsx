@@ -33,7 +33,7 @@ function topicLevelLabel(topic: ReportTopicDifficulty): string {
   if (topic.level === 'easy') return 'Easy'
   if (topic.level === 'medium') return 'Medium'
   if (topic.level === 'hard') return 'Hard'
-  return 'Not enough data'
+  return topic.score === null ? 'No marked answers' : 'Small sample'
 }
 
 function topicScoreLabel(score: number | null): string {
@@ -568,8 +568,8 @@ export default function LecturerSessionReportPage() {
 
               <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
                 Topic difficulty comes from stored comprehension results.
-                It is presented separately from engagement and attention
-                evidence.
+                Higher scores indicate more difficulty. Small samples show what the marked
+                answers indicate without assigning a difficulty level. Engagement is shown separately.
               </p>
 
               {report.topics.length === 0 ? (
@@ -600,7 +600,7 @@ export default function LecturerSessionReportPage() {
                           </p>
 
                           <p className="mt-1 text-xs text-muted-foreground">
-                            Difficulty score: {topicScoreLabel(topic.score)}
+                            {topic.level ? 'Difficulty score' : 'Observed score'}: {topicScoreLabel(topic.score)}
                           </p>
                         </div>
                       </div>
