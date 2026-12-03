@@ -25,14 +25,27 @@ interface Capture {
 
 function isHidden() { return document.visibilityState === 'hidden' }
 
+// A lecturer confirms once. After that each class transcribes as it goes live,
+// until they untick the confirmation.
+const CONFIRMED_KEY = 'clip.liveTranscription.confirmed'
+function rememberedConfirmation(): boolean {
+  try { return window.localStorage.getItem(CONFIRMED_KEY) === 'true' } catch { return false }
+}
+function rememberConfirmation(value: boolean) {
+  try {
+    if (value) window.localStorage.setItem(CONFIRMED_KEY, 'true')
+    else window.localStorage.removeItem(CONFIRMED_KEY)
+  } catch { /* storage unavailable: confirm per class */ }
+}
+
 export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunningChange }: {
   sessionId: string
   onUpdate?: () => void
   onRunningChange?: (running: boolean) => void
 }) {
   const [status, setStatus] = useState<Status | null>(null)
-  const [confirmed, setConfirmed] = useState(false)
-  const [armed, setArmed] = useState(false)
+  const [confirmed, setConfirmed] = useState(rememberedConfirmation)
+  const [armed, setArmed] = useState(rememberedConfirmation)
   const [background, setBackground] = useState(false)
   const backgroundAllowed = useRef(false)
   backgroundAllowed.current = background
@@ -77,7 +90,9 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
   const stop = useCallback((message?: string) => {
     cancelStarting()
     releaseActive()
-    setPhase('off'); setConfirmed(false); setArmed(false)
+    // A stop ends this capture only; the remembered confirmation still
+    // starts the next class.
+    setPhase('off'); setConfirmed(rememberedConfirmation()); setArmed(false)
     if (message) setError(message)
     refresh.current?.()
   }, [cancelStarting, releaseActive])
@@ -237,7 +252,8 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
     <label className="flex gap-2"><input type="checkbox" disabled={phase !== 'off'} checked={confirmed} onChange={event => {
       setConfirmed(event.target.checked)
       setArmed(event.target.checked && status?.session_running === false)
-    }} />I confirm participants have been informed, required consent is in place, and this microphone speech may be transcribed and shared automatically with this course.</label>
+      rememberConfirmation(event.target.checked)
+    }} />I confirm participants have been informed, required consent is in place, and this microphone speech may be transcribed and shared automatically with this course. C.L.I.P remembers this and starts transcription in your classes until you untick it.</label>
     <label className="flex gap-2"><input type="checkbox" checked={background} onChange={event => setBackground(event.target.checked)} />
       Keep transcribing when this page is in the background
     </label>
