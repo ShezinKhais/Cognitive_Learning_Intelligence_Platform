@@ -118,12 +118,15 @@ export function LiveSessionPanel({
   const [dismissedMissedQuestionId, setDismissedMissedQuestionId] = useState<string>()
   const [reviewQuestionId, setReviewQuestionId] = useState<string | undefined>()
   const tabs = useRef<HTMLDivElement>(null)
+  const checkpointSection = useRef<HTMLElement>(null)
   const returningToClass = useRef(false)
   useEffect(() => {
     if (activeView === 'class') setReviewQuestionId(undefined)
     if (activeView === 'class' && returningToClass.current) {
       returningToClass.current = false
-      tabs.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus()
+      const selectedTab = tabs.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
+      const target = selectedTab ?? checkpointSection.current
+      target?.focus({ preventScroll: true })
     }
   }, [activeView])
   const teams = useTeams()
@@ -338,7 +341,7 @@ export function LiveSessionPanel({
           </p>
         ))}
 
-        {assistant && !dialog && (
+        {assistant && !dialog && !focusedCheckpoint && (
           <Reveal index={1} enabled={clip}>
           <div ref={tabs}>
           <SegmentedTabs
@@ -346,7 +349,7 @@ export function LiveSessionPanel({
             value={activeView}
             onChange={setActiveView}
             stretch
-            className={focusedCheckpoint ? 'mb-2 rounded-xl' : 'mt-5 rounded-xl'}
+            className="mt-5 rounded-xl"
             segments={[
               { key: 'class', label: 'Live class' },
               {
@@ -407,6 +410,8 @@ export function LiveSessionPanel({
           )}
         <Reveal index={2} enabled={clip}>
         <section
+          ref={checkpointSection}
+          tabIndex={-1}
           className={focusedCheckpoint ? '' : 'mt-5'}
           aria-live="polite"
               hidden={!dialog && assistant && activeView !== 'class'}
@@ -481,6 +486,13 @@ export function LiveSessionPanel({
           )}
         </section>
         </Reveal>
+        {focusedCheckpoint && assistant && (
+          <button type="button" className={buttonStyles({ intent: 'quiet', className: 'mt-1' })}
+            onClick={() => setActiveView('chat')}>
+            <MessagesSquare aria-hidden="true" size={16} />
+            Learning assistant
+          </button>
+        )}
 
         {!dialog && !focusedCheckpoint && (
           <div hidden={assistant && activeView === 'chat'}>
@@ -670,7 +682,7 @@ function CheckpointCard({
 
   return (
     <article className="overflow-hidden rounded-lg border-2 border-primary/40 bg-card shadow-[var(--shadow-card-hover)]">
-      <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-border ${quickChoice ? 'px-3 py-2' : 'px-5 py-4 sm:px-7'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-border ${quickChoice ? 'px-3 py-1.5' : 'px-5 py-4 sm:px-7'}`}>
         <div>
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
             <span aria-hidden className="relative flex h-2 w-2">
@@ -681,7 +693,7 @@ function CheckpointCard({
           </p>
 
           {question.source_slide !== null && (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className={quickChoice ? 'sr-only' : 'mt-1 text-xs text-muted-foreground'}>
               Based on {sourcePlace(question.source_label, question.source_slide).toLowerCase()}
             </p>
           )}
@@ -732,7 +744,7 @@ function CheckpointCard({
           <InteractiveCheckpointAnswer interaction={question.interaction}
             draft={checkpoint.freeText} disabled={!editable} onChange={onSetFreeText} />
         ) : quickChoice && question.options?.length ? (
-          <fieldset className="mt-2 grid gap-1.5" disabled={!editable}>
+          <fieldset className="mt-2 grid gap-1" disabled={!editable}>
             <legend className="sr-only">Answer choices</legend>
             <p className="text-xs text-muted-foreground">Choose an answer to submit it.</p>
             {question.options.map((option, index) => (
@@ -740,7 +752,7 @@ function CheckpointCard({
                 key={index}
                 type="button"
                 onClick={() => { if (editable) onSubmit(index) }}
-                className="min-h-9 break-words rounded-lg border border-border px-2.5 py-1.5 text-left text-sm leading-snug hover:border-primary hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-65"
+                className="min-h-9 break-words rounded-lg border border-border px-2.5 py-1 text-left text-sm leading-tight hover:border-primary hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-65"
               >
                 {option}
               </button>
