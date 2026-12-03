@@ -215,6 +215,24 @@ async def with_discussion(
     )
 
 
+async def with_session_notes(db: AsyncSession, context: ChatContext) -> ChatContext:
+    """The class's shared notes and live transcript, for an ordinary question.
+    These are the notes the student can already read in the discussion tab."""
+    notes = await notes_for(db, context.session_id)
+    return replace(
+        context,
+        notes=tuple(
+            DiscussionSource(note.note_id, note.occurred_at, note.text, note.origin)
+            for note in notes
+        ),
+    )
+
+
+# How many of an ordinary answer's excerpts may come from the class's notes
+# and transcript, on top of the material's own.
+NOTE_EXCERPTS = 2
+
+
 def discussion_chunks(
     notes: tuple[DiscussionSource, ...], question: str, limit: int
 ) -> list[RetrievedChunk]:
@@ -409,6 +427,10 @@ class ChatContext:
     open_question: OpenQuestion | None
     materials: dict[UUID, MaterialSource]
     discussion: tuple[DiscussionSource, ...] | None = None
+    # The class's shared notes and live transcript, searched beside the
+    # material for an ordinary question. Unlike discussion, they do not make
+    # this a notes-only exchange.
+    notes: tuple[DiscussionSource, ...] = ()
 
 
 async def prepare(
@@ -723,10 +745,18 @@ class TutorExchange:
             )
 
     async def _retrieve(self, question: str) -> Sequence[RetrievedChunk]:
+        """The lecturer's material first, then what the class's notes and live
+        transcript say on the same topic. With neither, the guard falls back to
+        general study help, labelled as not the lecturer's material."""
         if self._context.discussion is not None:
             return discussion_chunks(
                 self._context.discussion, question, self._settings.chat_retrieved_chunks
             )
+        found = list(await self._from_material(question))
+        found.extend(discussion_chunks(self._context.notes, question, NOTE_EXCERPTS))
+        return found
+
+    async def _from_material(self, question: str) -> Sequence[RetrievedChunk]:
         if not self._context.materials:
             return []
         materials = RagChunk.source_material_id.in_(self._context.materials)
@@ -869,6 +899,13 @@ class TutorExchange:
                 "heard the meeting or to cover unrecorded discussion. "
                 "Keep the assessment restrictions."
             )
+        elif {n.note_id for n in self._context.notes} & set(prompt.chunk_ids):
+            system += (
+                " Some excerpts are the lecturer's class notes or an unreviewed automatic "
+                "transcript of what was said in class, marked with when they were recorded. "
+                "Prefer the lecturer's material where they differ, and treat transcript "
+                "wording as possibly misheard."
+            )
         request = AiRequest(
             messages=[
                 {"role": "system", "content": system},
@@ -885,8 +922,11 @@ class TutorExchange:
 
     def _describe(self, chunk: RetrievedChunk, number: int) -> dict[str, Any]:
         """A citation as the panel's parser expects it."""
-        if self._context.discussion is not None:
-            note = next(n for n in self._context.discussion if n.note_id == chunk.chunk_id)
+        notes = self._context.discussion if self._context.discussion is not None else ()
+        note = next(
+            (n for n in (*notes, *self._context.notes) if n.note_id == chunk.chunk_id), None
+        )
+        if note is not None:
             return {
                 "id": str(note.note_id),
                 "source_note_id": str(note.note_id),

@@ -170,6 +170,66 @@ test('an already-hidden page cannot request a microphone', async ({ page }) => {
   expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
 })
 
+async function signedInAs(page: import('@playwright/test').Page, id: string) {
+  await page.route('**/auth/me', route => route.fulfill({ json: { id, email: `${id}@clip.test`, full_name: 'Lecturer', role: 'lecturer', consents: [] } }))
+  await page.reload()
+}
+
+const confirmBox = (page: import('@playwright/test').Page) =>
+  page.getByRole('checkbox', { name: 'I confirm participants have been informed', exact: false })
+const autoBox = (page: import('@playwright/test').Page) =>
+  page.getByRole('checkbox', { name: 'Start transcribing by itself', exact: false })
+
+test('a confirmation is kept for this class and this lecturer only', async ({ page }) => {
+  await signedInAs(page, 'lecturer-a')
+  await expect(autoBox(page)).toBeEnabled()
+  // Confirmed while the class was not live, so nothing has run yet.
+  await page.evaluate(() => { (window as any).liveProbe.requests = 0 })
+  await page.route('**/live-transcription', route => route.fulfill({ json: { configured: true, running: false, session_running: false, capture_id: null, language: 'en' } }))
+  await page.reload()
+  await confirmBox(page).check()
+  await page.reload()
+  await expect(confirmBox(page)).toBeChecked()
+  // Another lecturer in the same browser starts unconfirmed.
+  await signedInAs(page, 'lecturer-b')
+  await expect(confirmBox(page)).not.toBeChecked()
+  expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
+})
+
+test('a stopped capture stays stopped after reopening the class', async ({ page }) => {
+  await signedInAs(page, 'lecturer-a')
+  await start(page)
+  await page.getByRole('button', { name: 'Stop live transcription' }).click()
+  await allStopped(page)
+  await page.reload()
+  await expect(confirmBox(page)).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Start live transcription' })).toBeDisabled()
+  expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
+})
+
+test('leaving the class while capturing ends it, and reopening does not restart it', async ({ page }) => {
+  await signedInAs(page, 'lecturer-a')
+  await start(page)
+  // Navigating inside the app unmounts the panel without a pagehide.
+  await page.evaluate(() => (window as any).unmountHarness())
+  await allStopped(page)
+  await page.reload()
+  await expect(confirmBox(page)).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Start live transcription' })).toBeDisabled()
+  expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
+})
+
+test('with automatic start off, a confirmation before class does not arm it', async ({ page }) => {
+  await signedInAs(page, 'lecturer-a')
+  await page.route('**/live-transcription', route => route.fulfill({ json: { configured: true, running: false, session_running: false, capture_id: null, language: 'en' } }))
+  await page.reload()
+  await autoBox(page).uncheck()
+  await confirmBox(page).check()
+  await expect(page.getByText('Ready to start when the class goes live.')).toHaveCount(0)
+  await page.reload()
+  await expect(autoBox(page)).not.toBeChecked()
+})
+
 test('confirmation before class arms transcription without opening the microphone early', async ({ page }) => {
   let running = false
   let active = false

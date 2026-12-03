@@ -49,7 +49,13 @@ from app.services.ai_gateway import (
     ModelUnreachableError,
     Priority,
 )
-from app.services.tutor_chat import ChatContext, ChatLimiter, MaterialSource, TutorExchange
+from app.services.tutor_chat import (
+    ChatContext,
+    ChatLimiter,
+    DiscussionSource,
+    MaterialSource,
+    TutorExchange,
+)
 from app.services.tutor_guardrails import ERROR_DETAIL, MAX_QUESTION_CHARS
 
 from .session_support import (
@@ -1013,6 +1019,52 @@ def test_the_longest_exchange_follows_the_gateways_limits() -> None:
         + pauses
         + settings.ai_stream_timeout_seconds
     )
+
+
+# -- what was said in class -----------------------------------------------------------------
+
+
+async def test_an_ordinary_question_also_draws_on_what_was_said_in_class(db, tutor) -> None:
+    """The live transcript on the question's topic is searched beside the
+    material, and cited as the transcript. A note on another topic is not."""
+    _, factory, created = db
+    course = await add_course(factory, created)
+    await add_question(db, course, LECTURER_ID)
+    material_id = created["material"][-1]
+    await _excerpt(db, material_id)
+    said = DiscussionSource(
+        uuid4(),
+        datetime.now(UTC),
+        "We keep the base layers frozen so the general features survive.",
+        "live_transcript",
+    )
+    other = DiscussionSource(uuid4(), datetime.now(UTC), "Quiz moves to Thursday.", "lecturer")
+    tutor.model.reply = (
+        "Early layers hold general features [1], so they stay frozen [2]. ",
+        "What would retraining them lose?",
+    )
+    context = ChatContext(
+        session_id=uuid4(),
+        user_id=STUDENT_ID,
+        open_question=None,
+        materials={material_id: MaterialSource(title="week1.pdf", slides=False)},
+        notes=(said, other),
+    )
+    tutor.limiter.admit(STUDENT_ID)
+    exchange = TutorExchange(
+        context, gateway=tutor.gateway, limiter=tutor.limiter, sessions=lambda: factory
+    )
+
+    events = [json.loads(line) async for line in exchange.lines("req-1", QUESTION)]
+
+    prompt = tutor.model.prompts[-1][1]
+    sent = " ".join(str(message["content"]) for message in prompt)
+    assert said.text in sent and other.text not in sent
+    citations = [e["citation"] for e in events if e["type"] == "citation"]
+    assert citations[0]["material_title"] == "week1.pdf"
+    assert citations[1]["source_note_id"] == str(said.note_id)
+    assert citations[1]["material_title"].startswith("Automatic live transcript")
+    assert events[-1]["type"] == "completed"
 
 
 # -- a student who stops reading ------------------------------------------------------------

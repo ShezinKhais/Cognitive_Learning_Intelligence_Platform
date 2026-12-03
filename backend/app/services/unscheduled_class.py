@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import Principal
 from app.core.config import Settings
+from app.core.errors import ClipError
 from app.models.course import Course
 from app.models.teams_meeting_reference import TeamsMeetingReference
 from app.schemas.meetings import MeetingClassStart, MeetingClassSuggestion
@@ -83,7 +84,17 @@ async def start_class(
     created = await session_lifecycle.create_session(
         db, principal, SessionCreateRequest(course_code=payload.course_code, title=payload.title)
     )
-    await session_lifecycle.link_meeting(db, principal, meeting_id, created.id)
+    # Committed before it is linked: the meeting directory writes in its own
+    # transaction, and its link row cannot reference a session it cannot see.
+    await db.commit()
+    try:
+        await session_lifecycle.link_meeting(db, principal, meeting_id, created.id)
+    except ClipError:
+        # The meeting is someone else's class: the session made for it is
+        # committed now, so it is ended rather than left behind as prepared.
+        await db.rollback()
+        await session_lifecycle.end_session(db, principal, created.id)
+        raise
     started = await session_lifecycle.start_session(db, principal, created.id)
     log.info("unscheduled class %s started in meeting %s", created.id, meeting_id)
     return started

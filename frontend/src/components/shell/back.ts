@@ -4,9 +4,9 @@
  * Inside Teams there is no browser back button, so without this the only
  * way out of a page was another item in the side menu. The arrow goes back
  * through the pages this tab has visited. A page opened directly (a link
- * from a Teams notice, or the first page of the tab) has nothing behind it,
- * so a page below the side menu's own pages goes to the person's home
- * instead; a side-menu page opened that way has no arrow.
+ * from a Teams notice, a pop-up over the meeting, or the first page of the
+ * tab) has nothing behind it, so it goes to the person's home instead; the
+ * home page opened that way has no arrow.
  */
 export type BackAction = 'history' | 'home' | null
 

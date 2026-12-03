@@ -1449,6 +1449,14 @@ class TestEarlierTurns:
         )
         assert [turn.question for turn in kept] == ["What is a layer?"]
 
+    def test_earlier_answers_lose_their_citations(self) -> None:
+        """An earlier [5] named that turn's fifth excerpt. A follow-up with
+        three excerpts would copy it and be withheld as an unknown citation."""
+        kept = screen_earlier([EarlierTurn("What is a layer?", "A step [5] in a network [[2]].")])
+        assert kept[0].answer == "A step in a network ."
+        prompt = build_tutor_prompt("And then?", [chunk()], earlier=kept)
+        assert "[5]" not in prompt.user
+
     def test_only_the_most_recent_turns_are_kept(self) -> None:
         turns = [EarlierTurn(f"What is step {n}?", f"Step {n} explained. [1]") for n in range(6)]
         kept = screen_earlier(turns)

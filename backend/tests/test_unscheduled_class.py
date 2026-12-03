@@ -18,6 +18,7 @@ from app.models.user import User
 from app.schemas.identity import Role
 from app.schemas.meetings import MeetingClassStart
 from app.services import unscheduled_class
+from app.services.meeting_directory import meetings
 
 from .database_support import require_database
 
@@ -109,3 +110,46 @@ async def test_yes_creates_links_and_starts_the_class(db, world) -> None:
     assert started.status == "active" and started.title == "Unplanned revision"
     row = await db.get(Session, started.id)
     assert row is not None and row.course_id == taught.id and row.mode == "teams"
+
+
+async def test_the_session_is_committed_before_the_meeting_is_linked(
+    db, world, monkeypatch
+) -> None:
+    """The database directory links in its own transaction, so a session
+    that is only flushed is invisible to it and the link breaks its foreign
+    key. The session has to be committed first."""
+    taught, _, lecturer = world
+    commits = 0
+    real_commit = db.commit
+
+    async def counted_commit():
+        nonlocal commits
+        commits += 1
+        await real_commit()
+
+    monkeypatch.setattr(db, "commit", counted_commit)
+    seen_at_link: list[int] = []
+    real_directory = meetings.directory
+
+    class RecordingDirectory:
+        def __getattr__(self, name):
+            return getattr(real_directory, name)
+
+        async def link_if_absent(self, meeting_id, session_id):
+            seen_at_link.append(commits)
+            return await real_directory.link_if_absent(meeting_id, session_id)
+
+    monkeypatch.setattr(meetings, "directory", RecordingDirectory())
+
+    async def organiser(*_args):
+        return None
+
+    await unscheduled_class.start_class(
+        db,
+        lecturer,
+        f"meeting-{uuid.uuid4().hex}",
+        MeetingClassStart(course_code=taught.code, title="Unplanned revision"),
+        get_settings(),
+        check_organiser=organiser,
+    )
+    assert seen_at_link and seen_at_link[0] >= 1

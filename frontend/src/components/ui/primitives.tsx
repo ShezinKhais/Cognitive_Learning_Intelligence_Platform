@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react'
+import { useContext, useLayoutEffect, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
+import { defaultPathForRole } from '../../authRouting'
 import { backAction, historyIndex } from '../shell/back'
 import { NAVIGATION } from '../shell/navigation'
+import { PageBackContext } from '../shell/pageBack'
 
 import { cn } from './cn'
 import { useDocumentTitle } from './useDocumentTitle'
@@ -24,8 +26,10 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
   )
 }
 
-// Every side-menu page, for every role: opened directly, these have no back arrow.
-const TOP_LEVEL = Object.values(NAVIGATION).flatMap((items) => items.map((item) => item.to))
+// Each role's home page: opened directly, it has nowhere to go back to. Every
+// other page has an arrow, since Teams pop-ups and the side panel's class
+// tools open menu pages directly and Teams has no back button of its own.
+const TOP_LEVEL = (Object.keys(NAVIGATION) as (keyof typeof NAVIGATION)[]).map(defaultPathForRole)
 
 /** A back arrow for a page with no fixed parent: back through the pages
  * this tab visited, or home when it was opened directly. Teams has no
@@ -69,6 +73,13 @@ export function PageHeader({
   children?: ReactNode
 }) {
   useDocumentTitle(tabTitle ?? (typeof title === 'string' ? title : undefined))
+  const frame = useContext(PageBackContext)
+  const ownsBack = Boolean(back)
+  useLayoutEffect(() => {
+    if (!frame || !ownsBack) return
+    frame(true)
+    return () => frame(false)
+  }, [frame, ownsBack])
   return (
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-5 pb-5 pt-8 sm:px-8">
@@ -78,7 +89,8 @@ export function PageHeader({
               <BackLink to={back.to}>{back.label}</BackLink>
             </div>
           ) : (
-            <BackSlot />
+            // In the app frame the arrow is drawn above the page instead.
+            !frame && <BackSlot />
           )}
           <h1 className="text-[1.75rem] font-bold text-foreground">{title}</h1>
           {description && <p className="mt-1.5 text-muted-foreground">{description}</p>}
@@ -87,6 +99,20 @@ export function PageHeader({
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </header>
+  )
+}
+
+/** The frame's back arrow, above whatever page it holds. Nothing when the
+ * page has nowhere to go back to. */
+export function FrameBack() {
+  const { pathname } = useLocation()
+  if (backAction(pathname, historyIndex(window.history.state), TOP_LEVEL) === null) return null
+  return (
+    <div className="bg-card">
+      <div className="mx-auto max-w-6xl px-5 pt-4 sm:px-8">
+        <HistoryBack />
+      </div>
+    </div>
   )
 }
 

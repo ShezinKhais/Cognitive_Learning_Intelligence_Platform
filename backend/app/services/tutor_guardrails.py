@@ -550,7 +550,12 @@ def screen_earlier(
             continue
         if open_question is not None and _leaks_open_question(answer, open_question):
             continue
-        kept.append(EarlierTurn(question=admission.question, answer=answer))
+        # An earlier answer's [n] pointed at that turn's excerpts, not this
+        # one's. Left in, the model copies a number this turn does not have,
+        # and the answer is withheld as an unknown citation.
+        answer = " ".join(_CITATION.sub(" ", _DOUBLED_CITATION.sub(" ", answer)).split())
+        if answer:
+            kept.append(EarlierTurn(question=admission.question, answer=answer))
     return tuple(kept)
 
 

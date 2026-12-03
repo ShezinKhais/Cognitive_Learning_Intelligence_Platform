@@ -53,7 +53,10 @@ function ProgressSocket() {
   return <main>Progress socket: {status}</main>
 }
 const socket = new URLSearchParams(window.location.search).get('socket')
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!)
+// Lets a test leave the page in place, as in-app navigation does.
+Object.assign(window, { unmountHarness: () => root.unmount() })
+root.render(
   socket === 'student-entry' ? <MemoryRouter initialEntries={['/student/session/new-session/live']}><TeamsProvider>
     <Link to="/student/session/other-session/live">Open another class</Link>
     <Routes><Route path="/student/session/:sessionId/live" element={<StudentLiveSessionPage />} /></Routes>

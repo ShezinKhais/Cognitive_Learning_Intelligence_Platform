@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { apiAuthenticatedRequest } from '../../api'
+import { apiAuthenticatedRequest, getCurrentUser } from '../../api'
 import { buttonStyles } from '../../components/ui/button'
 import { pcmWav } from './liveMicrophone'
 
@@ -25,6 +25,24 @@ interface Capture {
 
 function isHidden() { return document.visibilityState === 'hidden' }
 
+// Two things are kept in this browser, both under the signed-in lecturer:
+// - the confirmation for one class, so a reload of that class's page keeps
+//   it. Any stop clears it, so a stopped capture never restarts by itself.
+// - a preference, on unless turned off, to start transcribing by itself once
+//   the class is live and confirmed. It never stands in for the confirmation.
+const PREFIX = 'clip.liveTranscription'
+function read(key: string): string | null {
+  try { return window.localStorage.getItem(key) } catch { return null }
+}
+function write(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, value)
+  } catch { /* storage unavailable: confirm on every page */ }
+}
+const confirmationKey = (user: string, session: string) => `${PREFIX}.confirmed.${user}.${session}`
+const autoStartKey = (user: string) => `${PREFIX}.autoStart.${user}`
+
 export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunningChange }: {
   sessionId: string
   onUpdate?: () => void
@@ -33,6 +51,26 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
   const [status, setStatus] = useState<Status | null>(null)
   const [confirmed, setConfirmed] = useState(false)
   const [armed, setArmed] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [autoStart, setAutoStart] = useState(true)
+  const userRef = useRef<string | null>(null)
+  userRef.current = userId
+  // Who is signed in, so what is kept belongs to this lecturer only. Until it
+  // is known, nothing is read or kept.
+  useEffect(() => {
+    let current = true
+    getCurrentUser().then(user => {
+      if (!current) return
+      setUserId(user.id)
+      const auto = read(autoStartKey(user.id)) !== 'false'
+      setAutoStart(auto)
+      if (read(confirmationKey(user.id, sessionId)) === 'true') {
+        setConfirmed(true)
+        setArmed(auto)
+      }
+    }).catch(() => {})
+    return () => { current = false }
+  }, [sessionId])
   const [background, setBackground] = useState(false)
   const backgroundAllowed = useRef(false)
   backgroundAllowed.current = background
@@ -75,12 +113,17 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
   }, [release])
 
   const stop = useCallback((message?: string) => {
+    const capturing = Boolean(capture.current || starting.current)
     cancelStarting()
     releaseActive()
+    // A stopped capture, by hand, by hiding the page or by leaving it, needs
+    // a fresh confirmation to restart, here or after reopening this class. A
+    // confirmation given before class survives a reload, since nothing ran.
+    if (capturing && userRef.current) write(confirmationKey(userRef.current, sessionId), null)
     setPhase('off'); setConfirmed(false); setArmed(false)
     if (message) setError(message)
     refresh.current?.()
-  }, [cancelStarting, releaseActive])
+  }, [cancelStarting, releaseActive, sessionId])
 
   useEffect(() => {
     let stopped = false
@@ -122,13 +165,17 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
     return () => {
       stopped = true
       statusAbort?.abort()
+      // Leaving the page ends a capture just as Stop does, so the class does
+      // not start again by itself when it is reopened.
+      const capturing = Boolean(capture.current || starting.current)
       cancelStarting()
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', pagehide)
       releaseActive()
+      if (capturing && userRef.current) write(confirmationKey(userRef.current, sessionId), null)
     }
     // Capture is tied to this session and must not restart on ordinary renders.
-  }, [path, cancelStarting, releaseActive, stop])
+  }, [path, sessionId, cancelStarting, releaseActive, stop])
 
   async function drain(item: Capture) {
     if (item.working) return
@@ -236,8 +283,16 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
     }}>Stop existing capture</button>}
     <label className="flex gap-2"><input type="checkbox" disabled={phase !== 'off'} checked={confirmed} onChange={event => {
       setConfirmed(event.target.checked)
-      setArmed(event.target.checked && status?.session_running === false)
+      setArmed(event.target.checked && status?.session_running === false && autoStart)
+      if (userId) write(confirmationKey(userId, sessionId), event.target.checked ? 'true' : null)
     }} />I confirm participants have been informed, required consent is in place, and this microphone speech may be transcribed and shared automatically with this course.</label>
+    <label className="flex gap-2"><input type="checkbox" checked={autoStart} disabled={!userId} onChange={event => {
+      setAutoStart(event.target.checked)
+      if (userId) write(autoStartKey(userId), event.target.checked ? null : 'false')
+      if (!event.target.checked) setArmed(false)
+    }} />
+      Start transcribing by itself once I have confirmed for this class and it is live
+    </label>
     <label className="flex gap-2"><input type="checkbox" checked={background} onChange={event => setBackground(event.target.checked)} />
       Keep transcribing when this page is in the background
     </label>

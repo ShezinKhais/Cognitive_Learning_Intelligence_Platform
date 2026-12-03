@@ -96,8 +96,11 @@ export default function LecturerEngagementHistoryPage() {
                 <ul className="space-y-3">
                   {quiet.map((student) => (
                     <li key={student.student_id}>
-                      <p className="font-semibold">{student.name}</p>
-                      <MetaLine items={[student.course_code, quietReason(student)]} />
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <p className="font-semibold">{student.name}</p>
+                        <span className="text-sm text-muted-foreground">{student.course_code}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{quietReason(student)}</p>
                     </li>
                   ))}
                 </ul>
