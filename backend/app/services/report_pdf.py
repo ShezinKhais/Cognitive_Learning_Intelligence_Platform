@@ -76,6 +76,8 @@ def render_pdf(report: SessionReport) -> bytes:
             ),
             _text("Topics, hardest first", "Heading2"),
             *_topics(report),
+            _text("Highest and lowest performing students", "Heading2"),
+            *_students(report),
             _text("Alerts raised", "Heading2"),
             *_alerts(report),
             _text("Camera results", "Heading2"),
@@ -113,6 +115,56 @@ def _topics(report: SessionReport) -> list:
             ],
         )
     ]
+
+
+def _student_rows(entries: list) -> list[list[object]]:
+    return [
+        [
+            e.name,
+            f"{e.correct} of {e.marked} ({round(e.score * 100)}%)",
+            e.missed,
+        ]
+        for e in entries
+    ]
+
+
+def _students(report: SessionReport) -> list:
+    groups = report.students
+    if groups is None:
+        return [_text("Student results were not available for this report.")]
+    if not groups.students:
+        return [_text("No student answered in this session.")]
+    header = ["Student", "Right", "Missed"]
+    shares = (0.5, 0.3, 0.2)
+    parts: list = [_text("High performing", "Heading4")]
+    parts.append(
+        _table(header, shares, _student_rows(groups.high))
+        if groups.high
+        else _text(f"No student got {round(groups.high_from * 100)}% or more right.")
+    )
+    parts.append(_text("May need support", "Heading4"))
+    parts.append(
+        _table(header, shares, _student_rows(groups.low))
+        if groups.low
+        else _text(f"No student got less than {round(groups.low_below * 100)}% right.")
+    )
+    if groups.too_few:
+        one = groups.too_few == 1
+        who, verb = ("student had", "is") if one else ("students had", "are")
+        parts.append(
+            _text(
+                f"{groups.too_few} {who} fewer than {groups.min_marked} marked answers, "
+                f"so {verb} not placed in either group."
+            )
+        )
+    parts.append(
+        _text(
+            "From marked answers only, never from engagement or the camera. A prompt to "
+            "check in with a student, not a grade.",
+            "Italic",
+        )
+    )
+    return parts
 
 
 def _alerts(report: SessionReport) -> list:

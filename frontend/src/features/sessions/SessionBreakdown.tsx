@@ -135,7 +135,7 @@ export function DownloadResults({ sessionId, title }: { sessionId: string; title
  * their marked answers were right. See performance.ts for the rules. */
 export function PerformanceSummary({ students }: { students: StudentBreakdown[] }) {
   const { high, low, tooFew } = performanceGroups(students)
-  if (high.length === 0 && low.length === 0 && tooFew === 0) {
+  if (students.length === 0) {
     return <p className="text-muted-foreground">No student answered in this session.</p>
   }
   return (

@@ -124,6 +124,9 @@ async def test_a_report_is_accepted_at_once_and_ready_soon_after(db, lecturer_se
     # The same figures the lecturer's other views show, so the two never disagree.
     assert report["topics"] == client.get(f"/api/v1/sessions/{session['id']}/topics").json()
     assert report["alerts"] == client.get(f"/api/v1/sessions/{session['id']}/alerts").json()
+    # Built from the breakdown the results page shows, so it counts the same students.
+    breakdown = client.get(f"/api/v1/sessions/{session['id']}/breakdown").json()
+    assert report["students"]["students"] == len(breakdown["students"]) == 1
 
 
 async def test_the_pdf_is_served_once_the_report_is_ready(db, lecturer_session) -> None:

@@ -19,10 +19,11 @@ from pypdf import PdfReader
 from app.core.errors import ServiceUnavailableError
 from app.schemas.content import Difficulty
 from app.schemas.report import ReportParticipation, ReportStatus, SessionReport
-from app.schemas.session import AlertOut, SessionStatus, TopicDifficultyOut
+from app.schemas.session import AlertOut, SessionStatus, StudentBreakdown, TopicDifficultyOut
 from app.services import reports as reports_module
 from app.services.report_pdf import render_pdf
 from app.services.reports import REPORT_TTL, ReportQueue
+from app.services.student_performance import MAX_PER_GROUP, performance_groups
 
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
 
@@ -330,3 +331,68 @@ def test_times_are_shown_in_utc() -> None:
 
     assert "Report generated 13 Oct 2026 12:00 UTC" in text
     assert "16:00" not in text
+
+
+# -- highest and lowest performing students -----------------------------------------
+
+
+def a_student(name: str, correct: int, marked: int, missed: int = 0) -> StudentBreakdown:
+    return StudentBreakdown(
+        student_id=uuid4(),
+        name=name,
+        answered=marked,
+        correct=correct,
+        marked=marked,
+        missed=missed,
+    )
+
+
+def test_students_are_split_into_high_performing_and_needing_support() -> None:
+    groups = performance_groups(
+        [
+            a_student("Ana", 5, 5),
+            a_student("Ben", 4, 5),
+            a_student("Cal", 3, 5),  # 60%: in neither group
+            a_student("Dee", 1, 5),
+            a_student("Eli", 0, 4),
+            a_student("Fay", 1, 1),  # too few marked answers
+        ]
+    )
+
+    assert [e.name for e in groups.high] == ["Ana", "Ben"]
+    assert [e.name for e in groups.low] == ["Eli", "Dee"]
+    assert groups.too_few == 1
+
+
+def test_a_class_that_all_did_well_lists_nobody_as_needing_support() -> None:
+    groups = performance_groups([a_student("Ana", 5, 5), a_student("Ben", 4, 5)])
+
+    assert groups.low == []
+
+
+def test_more_missed_questions_ranks_lower_on_a_tie_and_groups_are_capped() -> None:
+    tie = performance_groups([a_student("Ana", 1, 4, 0), a_student("Ben", 1, 4, 2)])
+    many = performance_groups([a_student(f"S{i}", 0, 3) for i in range(9)])
+
+    assert [e.name for e in tie.low] == ["Ben", "Ana"]
+    assert len(many.low) == MAX_PER_GROUP
+
+
+def test_the_pdf_lists_the_highest_and_lowest_performing_students() -> None:
+    groups = performance_groups(
+        [a_student("Ana Top", 5, 5), a_student("Dee Low", 1, 5, missed=2), a_student("Fay", 1, 1)]
+    )
+    text = pdf_text(render_pdf(a_report(students=groups)))
+
+    assert "Highest and lowest performing students" in text
+    assert "Ana Top" in text and "5 of 5 (100%)" in text
+    assert "Dee Low" in text and "1 of 5 (20%)" in text
+    assert "1 student had fewer than 2 marked answers, so is not placed" in text
+
+
+def test_the_pdf_says_when_no_student_is_in_a_group() -> None:
+    groups = performance_groups([a_student("Cal", 3, 5)])
+    text = pdf_text(render_pdf(a_report(students=groups)))
+
+    assert "No student got 80% or more right." in text
+    assert "No student got less than 50% right." in text
