@@ -61,7 +61,9 @@ createRoot(document.getElementById('root')!).render(
   socket === 'student-panel' ? <MemoryRouter><TeamsProvider><LiveSessionPanel session={{
     id: 'completion-session', course_code: 'SYNTHETIC', title: 'Student completion regression',
     lecturer_id: 'lecturer', status: 'active',
-  }} compact={new URLSearchParams(window.location.search).get('compact') === '1'} /></TeamsProvider></MemoryRouter> :
+  }} compact={new URLSearchParams(window.location.search).get('compact') === '1'}
+    clip={new URLSearchParams(window.location.search).get('frame') === 'sidePanel'}
+    dialog={new URLSearchParams(window.location.search).get('frame') === 'dialog'} /></TeamsProvider></MemoryRouter> :
   socket === 'lecturer-panel' ? <MemoryRouter><TeamsProvider>
     <LecturerMeetingPanel sessionId="new-session" />
   </TeamsProvider></MemoryRouter> :
