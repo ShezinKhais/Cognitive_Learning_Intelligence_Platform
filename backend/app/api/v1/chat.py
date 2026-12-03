@@ -120,6 +120,10 @@ async def session_chat(
                 context = await tutor_chat.with_live_catch_up(db, context)
             else:
                 context = await tutor_chat.with_discussion(db, context, None, None)
+        else:
+            # An ordinary question is answered from the material and from
+            # what was said in class, as the discussion tab shows it.
+            context = await tutor_chat.with_session_notes(db, context)
         revision = None
         if auto_catch_up and not context.discussion:
             revision = tutor_chat.RevisionReply(
