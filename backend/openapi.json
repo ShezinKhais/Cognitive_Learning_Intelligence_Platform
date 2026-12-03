@@ -1040,6 +1040,137 @@
         "title": "BulkRosterOutcome",
         "type": "string"
       },
+      "CameraMinuteOut": {
+        "description": "The class average for one minute, shown only when enough students\nshared their camera in it that nobody can be picked out.",
+        "properties": {
+          "face_found_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Found Ratio"
+          },
+          "gaze_on_screen_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaze On Screen Ratio"
+          },
+          "minute": {
+            "format": "date-time",
+            "title": "Minute",
+            "type": "string"
+          },
+          "students": {
+            "minimum": 0.0,
+            "title": "Students",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minute",
+          "students"
+        ],
+        "title": "CameraMinuteOut",
+        "type": "object"
+      },
+      "CameraSummaryOut": {
+        "properties": {
+          "camera_minutes": {
+            "description": "Minutes of camera readings, all students.",
+            "minimum": 0.0,
+            "title": "Camera Minutes",
+            "type": "number"
+          },
+          "face_found_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of camera time a face was found.",
+            "title": "Face Found Ratio"
+          },
+          "gaze_on_screen_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of camera time spent looking at the screen.",
+            "title": "Gaze On Screen Ratio"
+          },
+          "monitoring_enabled": {
+            "description": "Whether engagement monitoring was on for the session.",
+            "title": "Monitoring Enabled",
+            "type": "boolean"
+          },
+          "per_minute": {
+            "description": "Oldest first. Minutes with too few cameras are left out.",
+            "items": {
+              "$ref": "#/components/schemas/CameraMinuteOut"
+            },
+            "title": "Per Minute",
+            "type": "array"
+          },
+          "students_total": {
+            "description": "Students who joined at least once.",
+            "minimum": 0.0,
+            "title": "Students Total",
+            "type": "integer"
+          },
+          "students_with_camera": {
+            "description": "Students who shared a camera reading.",
+            "minimum": 0.0,
+            "title": "Students With Camera",
+            "type": "integer"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/CameraVerdict"
+          }
+        },
+        "required": [
+          "monitoring_enabled",
+          "students_total",
+          "students_with_camera",
+          "camera_minutes",
+          "verdict"
+        ],
+        "title": "CameraSummaryOut",
+        "type": "object"
+      },
+      "CameraVerdict": {
+        "enum": [
+          "worked",
+          "face_rarely_found",
+          "no_data"
+        ],
+        "title": "CameraVerdict",
+        "type": "string"
+      },
       "CapturePolicyOut": {
         "description": "Minimal own-student capture policy, without request notes or diagnoses.",
         "properties": {
@@ -5502,6 +5633,17 @@
             },
             "title": "Alerts",
             "type": "array"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CameraSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Class camera totals, as /camera serves them."
           },
           "course_code": {
             "title": "Course Code",
@@ -10129,6 +10271,50 @@
           }
         },
         "summary": "Session Breakdown View",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}/camera": {
+      "get": {
+        "description": "Whether the camera worked in this session, as class totals: how many\nstudents shared one, how often it found a face, and how often students\nwere looking at the screen. No student is named.",
+        "operationId": "session_camera_view_api_v1_sessions__session_id__camera_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Session Camera View",
         "tags": [
           "sessions"
         ]

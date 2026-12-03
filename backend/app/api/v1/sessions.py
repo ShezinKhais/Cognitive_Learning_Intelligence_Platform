@@ -33,6 +33,7 @@ from app.repositories.topic_difficulty_repository import DatabaseTopicAnswers
 from app.schemas.ai_controls import AiControlsOut, AiControlsUpdate
 from app.schemas.attendance import SessionAttendanceOut
 from app.schemas.breakout import RoomPlanIn, RoomPlanOut
+from app.schemas.camera import CameraSummaryOut
 from app.schemas.common import Page
 from app.schemas.identity import ConsentType, Role
 from app.schemas.question_plan import LessonQuestionOut, QuestionPlanIn, QuestionPlanOut
@@ -56,6 +57,7 @@ from app.services import (
     alert_store,
     attendance,
     breakout,
+    camera_summary,
     question_plan,
     session_breakdown,
     session_lifecycle,
@@ -424,6 +426,17 @@ async def session_breakdown_view(
     answers, right answers and misses."""
     await require_analytics_access(db, principal, session_id)
     return await session_breakdown.build(db, session_id)
+
+
+@router.get("/{session_id}/camera", response_model=CameraSummaryOut, dependencies=_staff)
+async def session_camera_view(
+    session_id: UUID, principal: CurrentUser, db: DbSession
+) -> CameraSummaryOut:
+    """Whether the camera worked in this session, as class totals: how many
+    students shared one, how often it found a face, and how often students
+    were looking at the screen. No student is named."""
+    await require_analytics_access(db, principal, session_id)
+    return await camera_summary.build(db, session_id)
 
 
 @router.get(

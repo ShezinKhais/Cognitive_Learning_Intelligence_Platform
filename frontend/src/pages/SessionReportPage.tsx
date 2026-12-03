@@ -13,6 +13,7 @@ import { formatWhen, statusLabel, statusTone } from '../features/sessions/format
 import { DownloadResults, QuestionTable, StudentTable } from '../features/sessions/SessionBreakdown'
 import {
   getBreakdown,
+  getCameraSummary,
   getSession,
   listAllResponses,
   type SessionBreakdown,
@@ -21,6 +22,8 @@ import {
 } from '../features/sessions/sessionsApi'
 import { stripFromResponses } from '../features/sessions/strip'
 import { SessionAttendancePanel } from '../features/courses/Attendance'
+import CameraResults from '../features/sessions/CameraResults'
+import type { CameraSummary } from '../features/sessions/camera'
 
 
 export default function SessionReportPage() {
@@ -29,6 +32,7 @@ export default function SessionReportPage() {
   const [responses, setResponses] = useState<SessionResponse[] | null>(null)
   const [topics, setTopics] = useState<TopicDifficulty[] | null>(null)
   const [breakdown, setBreakdown] = useState<SessionBreakdown | null>(null)
+  const [camera, setCamera] = useState<CameraSummary | null>(null)
   const [error, setError] = useState<Problem | null>(null)
 
   useEffect(() => {
@@ -45,6 +49,8 @@ export default function SessionReportPage() {
       })
     // The breakdown is extra detail: the page works without it.
     getBreakdown(sessionId).then((found) => !cancelled && setBreakdown(found), () => {})
+    // So is the camera summary: a page without it still shows the results.
+    getCameraSummary(sessionId).then((found) => !cancelled && setCamera(found), () => {})
     return () => {
       cancelled = true
     }
@@ -118,6 +124,16 @@ export default function SessionReportPage() {
             </div>
           )}
         </Panel>
+
+        {camera && (
+          <Panel
+            title="Camera results"
+            description="Whether the camera worked in this session, for the class as a whole."
+            className="mb-6"
+          >
+            <CameraResults camera={camera} />
+          </Panel>
+        )}
 
         {breakdown && (
           <>

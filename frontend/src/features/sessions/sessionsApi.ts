@@ -1,4 +1,5 @@
 import { ApiError, apiAuthenticatedGet, apiAuthenticatedRequest, type Page } from '../../api'
+import type { CameraSummary } from './camera'
 
 export type SessionStatus = 'prepared' | 'active' | 'ending' | 'ended' | 'cancelled'
 
@@ -63,6 +64,11 @@ export interface SessionBreakdown {
 /** Each question and each student in a session, for its lecturer. */
 export function getBreakdown(id: string): Promise<SessionBreakdown> {
   return apiAuthenticatedGet<SessionBreakdown>(`${session(id)}/breakdown`)
+}
+
+/** Whether the camera worked in a session, as class totals. */
+export function getCameraSummary(id: string): Promise<CameraSummary> {
+  return apiAuthenticatedGet<CameraSummary>(`${session(id)}/camera`)
 }
 
 export function listSessions(limit = 100): Promise<Page<SessionSummary>> {

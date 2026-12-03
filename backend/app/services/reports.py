@@ -46,7 +46,7 @@ from app.schemas.report import (
     SessionReport,
 )
 from app.schemas.session import SessionStatus, TopicDifficultyOut
-from app.services import alert_store
+from app.services import alert_store, camera_summary
 from app.services.jobs import INTERNAL_ERROR, INTERRUPTED_ERROR
 from app.services.report_pdf import render_pdf
 
@@ -95,6 +95,7 @@ class DatabaseReportBuilder:
                 ),
                 topics=[TopicDifficultyOut.model_validate(t) for t in topics],
                 alerts=await alert_store.list_session_alerts(db, session_id),
+                camera=await camera_summary.build(db, session_id),
             )
 
 

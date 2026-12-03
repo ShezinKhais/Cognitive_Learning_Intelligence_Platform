@@ -1,3 +1,4 @@
+import type { CameraSummary } from '../sessions/camera'
 export type ReportStatus =
   | 'queued'
   | 'running'
@@ -74,6 +75,8 @@ export interface SessionReport {
   participation: ReportParticipation
   topics: ReportTopicDifficulty[]
   alerts: ReportAlert[]
+  // Absent from reports built before camera results existed.
+  camera?: CameraSummary | null
 }
 
 export interface ReportJob {

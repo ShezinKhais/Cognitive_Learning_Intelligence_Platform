@@ -25,6 +25,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from app.schemas.camera import CameraVerdict
 from app.schemas.report import SessionReport
 
 _MARGIN = 18 * mm
@@ -77,6 +78,8 @@ def render_pdf(report: SessionReport) -> bytes:
             *_topics(report),
             _text("Alerts raised", "Heading2"),
             *_alerts(report),
+            _text("Camera results", "Heading2"),
+            *_camera(report),
             Spacer(1, 6 * mm),
             _text(
                 "Comprehension and engagement are reported separately and never combined. "
@@ -131,6 +134,68 @@ def _alerts(report: SessionReport) -> list:
             ],
         )
     ]
+
+
+_VERDICT = {
+    CameraVerdict.WORKED: "Camera worked.",
+    CameraVerdict.FACE_RARELY_FOUND: (
+        "Cameras were on, but rarely found a face. Lighting or camera placement may need a look."
+    ),
+    CameraVerdict.NO_DATA: "No camera data this session.",
+}
+
+
+def _percent(ratio: float | None) -> str:
+    return "no data" if ratio is None else f"{round(ratio * 100)}%"
+
+
+def _camera(report: SessionReport) -> list:
+    camera = report.camera
+    if camera is None:
+        return [_text("Camera results were not available for this report.")]
+    verdict = _VERDICT[camera.verdict]
+    if camera.verdict is CameraVerdict.NO_DATA and not camera.monitoring_enabled:
+        verdict = "No camera data: engagement monitoring was off for this session."
+    parts: list = [
+        _text(verdict),
+        _table(
+            ["Shared camera", "Minutes of camera data", "Face found", "Looking at screen"],
+            (0.25, 0.25, 0.25, 0.25),
+            [
+                [
+                    f"{camera.students_with_camera} of {camera.students_total} students",
+                    f"{camera.camera_minutes:g}",
+                    _percent(camera.face_found_ratio),
+                    _percent(camera.gaze_on_screen_ratio),
+                ]
+            ],
+        ),
+    ]
+    if camera.per_minute:
+        parts += [
+            Spacer(1, 2 * mm),
+            _table(
+                ["Minute", "Cameras", "Face found", "Looking at screen"],
+                (0.25, 0.25, 0.25, 0.25),
+                [
+                    [
+                        _when(m.minute),
+                        m.students,
+                        _percent(m.face_found_ratio),
+                        _percent(m.gaze_on_screen_ratio),
+                    ]
+                    for m in camera.per_minute
+                ],
+            ),
+        ]
+    parts.append(
+        _text(
+            "Class totals only; no student is named. The camera is an optional extra in "
+            "engagement estimates. It never affects comprehension or marks.",
+            "Italic",
+        )
+    )
+    return parts
 
 
 def _text(text: str, style: str = "BodyText") -> Paragraph:

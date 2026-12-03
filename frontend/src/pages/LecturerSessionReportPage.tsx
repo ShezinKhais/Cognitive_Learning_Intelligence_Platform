@@ -19,6 +19,7 @@ import {
   requestSessionReport,
 } from '../features/reports/sessionReportsApi'
 import { getSession } from '../features/sessions/sessionsApi'
+import CameraResults from '../features/sessions/CameraResults'
 
 function dateLabel(value: string | null): string {
   if (!value) return 'Unavailable'
@@ -645,6 +646,21 @@ export default function LecturerSessionReportPage() {
                     </article>
                   ))}
                 </div>
+              )}
+            </section>
+
+            <section className="mt-6 rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-card)]">
+              <h2 className="text-lg font-semibold">Camera results</h2>
+              <p className="mt-1 mb-5 max-w-3xl text-sm leading-6 text-muted-foreground">
+                Whether the camera worked in this session, read from the
+                per-minute readings the class stored.
+              </p>
+              {report.camera ? (
+                <CameraResults camera={report.camera} />
+              ) : (
+                <p className="rounded-lg border border-border bg-background p-4 text-sm text-muted-foreground">
+                  Camera results were not available for this report.
+                </p>
               )}
             </section>
 
