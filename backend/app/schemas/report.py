@@ -51,7 +51,8 @@ class SessionReport(BaseModel):
     topics: list[TopicDifficultyOut] = Field(description="Hardest first, as /topics serves them.")
     alerts: list[AlertOut] = Field(description="Oldest first, as /alerts serves them.")
     camera: CameraSummaryOut | None = Field(
-        default=None, description="Class camera totals, as /camera serves them."
+        default=None,
+        description="Class camera totals, as /camera serves them. None while the session runs.",
     )
 
 

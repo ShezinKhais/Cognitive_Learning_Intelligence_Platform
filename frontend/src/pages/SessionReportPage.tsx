@@ -23,7 +23,7 @@ import {
 import { stripFromDeliveries } from '../features/sessions/strip'
 import { SessionAttendancePanel } from '../features/courses/Attendance'
 import CameraResults from '../features/sessions/CameraResults'
-import type { CameraSummary } from '../features/sessions/camera'
+import { cameraResultsReady, type CameraSummary } from '../features/sessions/camera'
 
 
 export default function SessionReportPage() {
@@ -146,13 +146,17 @@ function SessionResults({ sessionId }: { sessionId: string }) {
           )}
         </Panel>
 
-        {camera && (
+        {(camera || !cameraResultsReady(session.status)) && (
           <Panel
             title="Camera results"
             description="Whether the camera worked in this session, for the class as a whole."
             className="mb-6"
           >
-            <CameraResults camera={camera} />
+            {camera ? (
+              <CameraResults camera={camera} />
+            ) : (
+              <p className="text-muted-foreground">Camera results are shown once the session has ended.</p>
+            )}
           </Panel>
         )}
 

@@ -95,7 +95,7 @@ class DatabaseReportBuilder:
                 ),
                 topics=[TopicDifficultyOut.model_validate(t) for t in topics],
                 alerts=await alert_store.list_session_alerts(db, session_id),
-                camera=await camera_summary.build(db, session_id),
+                camera=await camera_summary.build_if_finished(db, session_id),
             )
 
 

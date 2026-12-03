@@ -659,7 +659,7 @@ export default function LecturerSessionReportPage() {
                 <CameraResults camera={report.camera} />
               ) : (
                 <p className="rounded-lg border border-border bg-background p-4 text-sm text-muted-foreground">
-                  Camera results were not available for this report.
+                  Camera results are shown once the session has ended.
                 </p>
               )}
             </section>

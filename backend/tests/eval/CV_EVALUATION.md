@@ -416,12 +416,21 @@ to Cyber 2's device checklist (#160) at the same time.
 
 ## How a lecturer sees that the camera worked
 
-During class, each student's browser sends camera numbers (face found, looking at the screen) every few seconds. It never sends pictures. They feed the live engagement score as an optional extra at half the weight of participation (`app/services/engagement.py`). Comprehension never uses them. Each minute is also stored as one row per student in `attention_signal_summary`.
+During class, each student's browser sends camera numbers (face found, looking at the screen) every few seconds. It never sends pictures. They feed the live engagement score as an optional extra at half the weight of participation (`app/services/engagement.py`). Comprehension never uses them. Each minute is also stored as one row per student in `attention_signal_summary`, together with how many seconds the face and gaze readings actually covered (`face_seconds`, `gaze_seconds`).
 
-After the session, `app/services/camera_summary.py` turns those rows into class totals: students who shared a camera out of those who joined, minutes of camera data, the share of camera time a face was found, the share spent looking at the screen, and a verdict:
+After the session has ended, `app/services/camera_summary.py` turns those rows into class totals. They are not served while the session is running. The totals are: students who shared a camera, out of those who joined; minutes of camera data; the share of face-reading time a face was found; and the share of gaze-reading time spent looking at the screen. There is also a verdict:
 
-- **Camera worked**: cameras usually found a face.
-- **Faces rarely found**: the class face-found share was below 50% (`FACE_RELIABLE_RATE`), which points to lighting or camera placement.
+- **Camera worked**: at least 3 students' cameras looked for faces, for at least 5 minutes in all, and found one at least half of that time.
+- **Faces rarely found**: the same evidence, but a face was found less than half the time, which points to lighting or camera placement.
+- **Too little data**: cameras were shared, but by fewer than 3 students or too briefly to judge.
 - **No camera data**: nobody shared a camera, or engagement monitoring was off.
 
-The lecturer sees these on the session's **Results** page (`GET /sessions/{id}/camera`) and in the **Session report** and its PDF. No student is named. A minute in which fewer than 3 students shared a camera is left out of the minute-by-minute line, so one person cannot be picked out. A student with the camera off counts as "did not share", never as 0%. `tests/test_camera_summary.py` covers these rules.
+Privacy and validity rules:
+
+- No student is named.
+- No figure built from readings is shown unless at least 3 students contributed to it. The rule applies to each measure separately, for the totals and for each minute. Only the count of students who shared a camera is always shown.
+- Each reading is weighted by the seconds its sensor actually reported, not by the whole window. Rows stored before those seconds were kept are left out.
+- A student with the camera off counts as "did not share", never as 0%.
+- The minute-by-minute chart places each minute at its real time and breaks the line where minutes are missing.
+
+The lecturer sees the results on the session's **Results** page (`GET /sessions/{id}/camera`) and in the **Session report** and its PDF. `tests/test_camera_summary.py` covers each rule.
