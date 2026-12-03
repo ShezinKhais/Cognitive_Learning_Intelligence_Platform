@@ -68,7 +68,7 @@ class TopicDifficulty:
     partial: int
     struggling: int
     uncertain: int
-    # None when the topic has fewer than MIN_ANSWERS answers.
+    # Small samples have no level. Reports can still include the observed score.
     score: float | None
     level: Difficulty | None
     # The difficulty the generator gave most of the topic's questions, or
@@ -112,11 +112,13 @@ def _expected(answers: list[LabelledAnswer]) -> Difficulty | None:
     return Difficulty(guesses[0][0])
 
 
-def _summarise(name: str, answers: list[LabelledAnswer]) -> TopicDifficulty:
+def _summarise(
+    name: str, answers: list[LabelledAnswer], include_small_samples: bool
+) -> TopicDifficulty:
     counts = Counter(a.label for a in answers)
     score = (
         sum(LABEL_WEIGHT[a.label] for a in answers) / len(answers)
-        if len(answers) >= MIN_ANSWERS
+        if include_small_samples or len(answers) >= MIN_ANSWERS
         else None
     )
     return TopicDifficulty(
@@ -128,12 +130,14 @@ def _summarise(name: str, answers: list[LabelledAnswer]) -> TopicDifficulty:
         struggling=counts[ComprehensionLabel.STRUGGLING.value],
         uncertain=sum(a.confidence < UNCERTAIN_BELOW for a in answers),
         score=score,
-        level=level_for(score) if score is not None else None,
+        level=level_for(score) if score is not None and len(answers) >= MIN_ANSWERS else None,
         expected=_expected(answers),
     )
 
 
-def topic_difficulty(answers: Iterable[LabelledAnswer]) -> list[TopicDifficulty]:
+def topic_difficulty(
+    answers: Iterable[LabelledAnswer], *, include_small_samples: bool = False
+) -> list[TopicDifficulty]:
     """Every topic's difficulty, hardest first.
 
     Topics without enough answers for a level come last, most answered first.
@@ -148,8 +152,13 @@ def topic_difficulty(answers: Iterable[LabelledAnswer]) -> list[TopicDifficulty]
         # A topic is shown as first spelt, with its spacing tidied.
         names.setdefault(key, " ".join((answer.topic or "").split()) or NO_TOPIC)
         groups.setdefault(key, []).append(answer)
-    topics = [_summarise(names[key], group) for key, group in groups.items()]
+    topics = [_summarise(names[key], group, include_small_samples) for key, group in groups.items()]
     return sorted(
         topics,
-        key=lambda t: (t.score is None, -(t.score or 0.0), -t.answers, t.topic.casefold()),
+        key=lambda t: (
+            t.level is None,
+            -(t.score or 0.0) if t.level else 0.0,
+            -t.answers,
+            t.topic.casefold(),
+        ),
     )

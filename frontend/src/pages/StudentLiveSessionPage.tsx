@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Users,
   Video,
+  X,
   XCircle,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -114,6 +115,7 @@ export function LiveSessionPanel({
   clip?: boolean
 }) {
   const [activeView, setActiveView] = useState<'class' | 'chat'>('class')
+  const [dismissedMissedQuestionId, setDismissedMissedQuestionId] = useState<string>()
   const [reviewQuestionId, setReviewQuestionId] = useState<string | undefined>()
   const tabs = useRef<HTMLDivElement>(null)
   const returningToClass = useRef(false)
@@ -142,6 +144,9 @@ export function LiveSessionPanel({
   const dialogQuestion = dialogQuery?.get('questionId')
   const shown = state.checkpoint
   const completed = state.completedCheckpoint
+  const visibleCompleted = completed?.phase === 'missed' &&
+    completed.question.question_id === dismissedMissedQuestionId ? null : completed
+  const dismissMissed = () => setDismissedMissedQuestionId(completed?.question.question_id)
   const dialogAnswered = Boolean(
     (shown?.phase === 'submitted' && (!dialogQuestion || shown.question.question_id === dialogQuestion)) ||
     (completed?.phase === 'submitted' && (!dialogQuestion || completed.question.question_id === dialogQuestion)),
@@ -379,11 +384,27 @@ export function LiveSessionPanel({
           </div>
         )}
 
+        {assistant && !dialog && activeView === 'chat' && !finished && shown &&
+          !shown.closed && secondsRemaining > 0 && (
+            <div className="sticky top-2 z-20 mt-4 flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-card p-2 shadow-[var(--shadow-card)]">
+              <p role="status" className="text-sm font-semibold">New checkpoint</p>
+              <button
+                type="button"
+                className={buttonStyles({ intent: 'secondary' })}
+                onClick={() => {
+                  returningToClass.current = true
+                  setActiveView('class')
+                }}
+              >
+                Open question
+              </button>
+            </div>
+          )}
         <Reveal index={2} enabled={clip}>
         <section
           className="mt-5"
           aria-live="polite"
-              hidden={!dialog && assistant && activeView !== 'class' && !state.checkpoint}
+              hidden={!dialog && assistant && activeView !== 'class'}
         >
           {/* Terminal session state must remain visible even when feedback is
               retained. Otherwise the last checkpoint hides the review link. */}
@@ -395,10 +416,11 @@ export function LiveSessionPanel({
             />
           )}
           {finished ? (
-            state.completedCheckpoint && (
+            visibleCompleted && (
               <div className="mt-5">
                 <CompletedCheckpointCard
-                  checkpoint={state.completedCheckpoint}
+                  checkpoint={visibleCompleted}
+                  onDismissMissed={dismissMissed}
                   awaitingNext={false}
                   reviewAvailable={state.sessionStatus === 'ended'}
                 />
@@ -407,7 +429,7 @@ export function LiveSessionPanel({
           ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={state.checkpoint ? `ask-${state.checkpoint.question.question_id}` : state.completedCheckpoint ? 'done' : 'wait'}
+                key={state.checkpoint ? `ask-${state.checkpoint.question.question_id}` : visibleCompleted ? 'done' : 'wait'}
                 initial={{ opacity: 0, y: -14, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
@@ -423,17 +445,18 @@ export function LiveSessionPanel({
                     onSetFreeText={setFreeText}
                     onSubmit={submitAnswer}
                   />
-                ) : state.completedCheckpoint ? (
+                ) : visibleCompleted ? (
                   <>
                     <CompletedCheckpointCard
-                      checkpoint={state.completedCheckpoint}
+                      checkpoint={visibleCompleted}
+                      onDismissMissed={dismissMissed}
                       awaitingNext
                       reviewAvailable={false}
                     />
-                    {assistant && !dialog && state.completedCheckpoint.feedback?.correct === false && (
+                    {assistant && !dialog && visibleCompleted.feedback?.correct === false && (
                       <button type="button" className={buttonStyles({ intent: 'secondary', className: 'mt-3' })}
                         onClick={() => {
-                          setReviewQuestionId(state.completedCheckpoint?.question.question_id)
+                          setReviewQuestionId(visibleCompleted?.question.question_id)
                           setActiveView('chat')
                         }}>
                         Review this answer with the tutor
@@ -570,16 +593,18 @@ export function LiveSessionPanel({
 
 function CompletedCheckpointCard({
   checkpoint,
+  onDismissMissed,
   awaitingNext,
   reviewAvailable,
 }: {
   checkpoint: CheckpointState
+  onDismissMissed: () => void
   awaitingNext: boolean
   reviewAvailable: boolean
 }) {
   return (
     <article className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-7">
-      <CheckpointOutcome checkpoint={checkpoint} finished={!awaitingNext} reviewAvailable={reviewAvailable} />
+      <CheckpointOutcome checkpoint={checkpoint} onDismissMissed={onDismissMissed} finished={!awaitingNext} reviewAvailable={reviewAvailable} />
 
       {awaitingNext && (
         <p className="mt-4 text-sm text-muted-foreground">
@@ -802,10 +827,12 @@ function CheckpointCard({
 
 function CheckpointOutcome({
   checkpoint,
+  onDismissMissed,
   finished = false,
   reviewAvailable = false,
 }: {
   checkpoint: CheckpointState
+  onDismissMissed?: () => void
   finished?: boolean
   reviewAvailable?: boolean
 }) {
@@ -828,10 +855,16 @@ function CheckpointOutcome({
   if (checkpoint.phase === 'missed') {
     return (
       <div
-        role="status"
-        className="mt-6 rounded-xl border border-warning/30 bg-warning/5 p-4"
+        className="relative mt-6 rounded-xl border border-warning/30 bg-warning/5 p-4"
       >
-        <p className="flex items-center gap-2 font-semibold text-warning">
+        {onDismissMissed && (
+          <button type="button" aria-label="Dismiss response window closed notice"
+            onClick={onDismissMissed}
+            className="absolute right-2 top-2 grid size-8 place-items-center rounded-md hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+            <X aria-hidden="true" size={16} />
+          </button>
+        )}
+        <p role="status" className="flex items-center gap-2 pr-8 font-semibold text-warning">
           <Clock3 aria-hidden="true" size={18} />
           Response window closed
         </p>

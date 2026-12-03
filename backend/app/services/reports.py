@@ -77,7 +77,9 @@ class DatabaseReportBuilder:
                 # Deleted, by the retention purge for example, after it was asked for.
                 raise NotFoundError("Session was not found.", {"session_id": str(session_id)})
             counts = await LiveEventRepository(db).dashboard_counts(session_id)
-            topics = await DatabaseTopicAnswers(db).session_topics(session_id)
+            topics = await DatabaseTopicAnswers(db).session_topics(
+                session_id, include_small_samples=True
+            )
             return SessionReport(
                 session_id=session_id,
                 course_code=await sessions.course_code(row.course_id),
