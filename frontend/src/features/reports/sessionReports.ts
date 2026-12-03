@@ -63,6 +63,25 @@ export interface ReportAlert {
   correct_ratio: number | null
 }
 
+export interface ReportStudentPerformanceEntry {
+  student_id: string
+  name: string
+  correct: number
+  marked: number
+  missed: number
+  score: number
+}
+
+export interface ReportStudentPerformance {
+  high: ReportStudentPerformanceEntry[]
+  low: ReportStudentPerformanceEntry[]
+  students: number
+  too_few: number
+  min_marked: number
+  high_from: number
+  low_below: number
+}
+
 export interface SessionReport {
   session_id: string
   course_code: string
@@ -74,6 +93,8 @@ export interface SessionReport {
   participation: ReportParticipation
   topics: ReportTopicDifficulty[]
   alerts: ReportAlert[]
+  // Absent from reports built before student results were added.
+  students?: ReportStudentPerformance | null
 }
 
 export interface ReportJob {

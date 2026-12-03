@@ -4982,6 +4982,62 @@
         "title": "ReportStatus",
         "type": "string"
       },
+      "ReportStudentPerformance": {
+        "description": "The highest and lowest performing students, from their marked answers.\nSee app/services/student_performance.py for the rules.",
+        "properties": {
+          "high": {
+            "description": "Best first.",
+            "items": {
+              "$ref": "#/components/schemas/StudentPerformanceEntry"
+            },
+            "title": "High",
+            "type": "array"
+          },
+          "high_from": {
+            "title": "High From",
+            "type": "number"
+          },
+          "low": {
+            "description": "Most in need of support first.",
+            "items": {
+              "$ref": "#/components/schemas/StudentPerformanceEntry"
+            },
+            "title": "Low",
+            "type": "array"
+          },
+          "low_below": {
+            "title": "Low Below",
+            "type": "number"
+          },
+          "min_marked": {
+            "title": "Min Marked",
+            "type": "integer"
+          },
+          "students": {
+            "description": "Students who answered or missed a question.",
+            "minimum": 0.0,
+            "title": "Students",
+            "type": "integer"
+          },
+          "too_few": {
+            "description": "Students with too few marked answers to place.",
+            "minimum": 0.0,
+            "title": "Too Few",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "high",
+          "low",
+          "students",
+          "too_few",
+          "min_marked",
+          "high_from",
+          "low_below"
+        ],
+        "title": "ReportStudentPerformance",
+        "type": "object"
+      },
       "ResponseOut": {
         "properties": {
           "elapsed_ms": {
@@ -5954,7 +6010,7 @@
         "type": "object"
       },
       "SessionReport": {
-        "description": "One session, as the lecturer's report shows it.\n\nComprehension (topics) and engagement are reported apart and never\ncombined into one figure, as everywhere else. Nothing here names a student.",
+        "description": "One session, as the lecturer's report shows it.\n\nComprehension (topics) and engagement are reported apart and never\ncombined into one figure, as everywhere else. Only `students` names\nstudents, and only from their marked answers, never from engagement.",
         "properties": {
           "alerts": {
             "description": "Oldest first, as /alerts serves them.",
@@ -6007,6 +6063,17 @@
           },
           "status": {
             "$ref": "#/components/schemas/SessionStatus"
+          },
+          "students": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportStudentPerformance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Highest and lowest performing students."
           },
           "title": {
             "title": "Title",
@@ -6257,6 +6324,51 @@
           "offset"
         ],
         "title": "StudentEngagementHistory",
+        "type": "object"
+      },
+      "StudentPerformanceEntry": {
+        "properties": {
+          "correct": {
+            "minimum": 0.0,
+            "title": "Correct",
+            "type": "integer"
+          },
+          "marked": {
+            "minimum": 0.0,
+            "title": "Marked",
+            "type": "integer"
+          },
+          "missed": {
+            "minimum": 0.0,
+            "title": "Missed",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "description": "Share of marked answers that were right.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "name",
+          "correct",
+          "marked",
+          "missed",
+          "score"
+        ],
+        "title": "StudentPerformanceEntry",
         "type": "object"
       },
       "StudentReview": {

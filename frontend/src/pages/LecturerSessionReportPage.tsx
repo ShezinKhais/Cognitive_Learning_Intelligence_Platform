@@ -10,6 +10,8 @@ import {
   reportIsReady,
   reportStatusLabel,
   type ReportJob,
+  type ReportStudentPerformance,
+  type ReportStudentPerformanceEntry,
   type ReportTopicDifficulty,
 } from '../features/reports/sessionReports'
 import { startReportPolling } from '../features/reports/reportPolling'
@@ -648,6 +650,10 @@ export default function LecturerSessionReportPage() {
               )}
             </section>
 
+            {report.students && (
+              <StudentPerformanceSection groups={report.students} />
+            )}
+
             <section className="mt-6 rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-card)]">
               <h2 className="text-lg font-semibold">
                 Governance-aware alerts
@@ -718,5 +724,81 @@ export default function LecturerSessionReportPage() {
         )}
       </div>
     </div>
+  )
+}
+
+function StudentPerformanceSection({ groups }: { groups: ReportStudentPerformance }) {
+  const percent = (ratio: number) => `${Math.round(ratio * 100)}%`
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-card)]">
+      <h2 className="text-lg font-semibold">Highest and lowest performing students</h2>
+      <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+        From each student's marked answers only, never from engagement or the
+        camera. A prompt to check in with a student, not a grade.
+      </p>
+
+      {groups.students === 0 ? (
+        <p className="mt-5 rounded-lg border border-border bg-background p-4 text-sm text-muted-foreground">
+          No student answered in this session.
+        </p>
+      ) : (
+        <>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <StudentGroup
+              title="High performing"
+              tone="text-success"
+              entries={groups.high}
+              empty={`No student got ${percent(groups.high_from)} or more right.`}
+            />
+            <StudentGroup
+              title="May need support"
+              tone="text-critical"
+              entries={groups.low}
+              empty={`No student got less than ${percent(groups.low_below)} right.`}
+            />
+          </div>
+          {groups.too_few > 0 && (
+            <p className="mt-4 text-sm text-muted-foreground">
+              {groups.too_few} {groups.too_few === 1 ? 'student had' : 'students had'} fewer
+              than {groups.min_marked} marked answers, so{' '}
+              {groups.too_few === 1 ? 'is' : 'are'} not placed in either group.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function StudentGroup({
+  title,
+  tone,
+  entries,
+  empty,
+}: {
+  title: string
+  tone: string
+  entries: ReportStudentPerformanceEntry[]
+  empty: string
+}) {
+  return (
+    <article className="rounded-xl border border-border bg-background p-4">
+      <h3 className={`font-semibold ${tone}`}>{title}</h3>
+      {entries.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ol className="mt-2 divide-y divide-border">
+          {entries.map(entry => (
+            <li key={entry.student_id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+              <span className="font-semibold">{entry.name}</span>
+              <span className="tabular-nums text-muted-foreground">
+                {entry.correct} of {entry.marked} right ({Math.round(entry.score * 100)}%)
+                {entry.missed > 0 && `, ${entry.missed} missed`}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </article>
   )
 }
