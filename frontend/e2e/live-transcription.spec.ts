@@ -170,6 +170,24 @@ test('an already-hidden page cannot request a microphone', async ({ page }) => {
   expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
 })
 
+test('a remembered confirmation starts the next page of a live class by itself', async ({ page }) => {
+  const confirmed = page.getByRole('checkbox', { name: 'I confirm participants have been informed', exact: false })
+  await confirmed.check()
+  await page.reload()
+  await expect(page.getByText('Microphone live — processing 10-second chunks', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Stop live transcription' }).click()
+  await allStopped(page)
+})
+
+test('unticking the confirmation forgets it', async ({ page }) => {
+  const confirmed = page.getByRole('checkbox', { name: 'I confirm participants have been informed', exact: false })
+  await confirmed.check()
+  await confirmed.uncheck()
+  await page.reload()
+  await expect(confirmed).not.toBeChecked()
+  expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
+})
+
 test('confirmation before class arms transcription without opening the microphone early', async ({ page }) => {
   let running = false
   let active = false

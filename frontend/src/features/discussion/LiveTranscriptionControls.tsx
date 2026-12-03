@@ -90,9 +90,9 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
   const stop = useCallback((message?: string) => {
     cancelStarting()
     releaseActive()
-    // A stop ends this capture only; the remembered confirmation still
-    // starts the next class.
-    setPhase('off'); setConfirmed(rememberedConfirmation()); setArmed(false)
+    // A stop needs a fresh tick to restart on this page. The remembered
+    // confirmation still starts the next class when its page opens.
+    setPhase('off'); setConfirmed(false); setArmed(false)
     if (message) setError(message)
     refresh.current?.()
   }, [cancelStarting, releaseActive])
@@ -252,6 +252,8 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
     <label className="flex gap-2"><input type="checkbox" disabled={phase !== 'off'} checked={confirmed} onChange={event => {
       setConfirmed(event.target.checked)
       setArmed(event.target.checked && status?.session_running === false)
+      // Unticking after a stop is only the per-page reset; an untick by hand
+      // forgets the confirmation.
       rememberConfirmation(event.target.checked)
     }} />I confirm participants have been informed, required consent is in place, and this microphone speech may be transcribed and shared automatically with this course. C.L.I.P remembers this and starts transcription in your classes until you untick it.</label>
     <label className="flex gap-2"><input type="checkbox" checked={background} onChange={event => setBackground(event.target.checked)} />
