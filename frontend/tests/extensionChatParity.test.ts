@@ -42,13 +42,13 @@ test('Teams and normal web use the same live session panel', () => {
   assert.match(live, /<SocraticChatPanel/)
 })
 
-test('chat tab separates discussion notes from the assistant', () => {
+test('discussion notes stay mounted and hidden in the chat tab and focused checkpoint', () => {
   const live = readFileSync(
     new URL('../src/pages/StudentLiveSessionPage.tsx', import.meta.url),
     'utf8',
   )
 
-  assert.match(live, /hidden=\{assistant && activeView === 'chat'\}/)
+  assert.match(live, /\{!dialog && \(\s*<div hidden=\{focusedCheckpoint \|\| \(assistant && activeView === 'chat'\)\}>\s*<DiscussionPanel/)
 })
 test('discussion chatbot respects the lecturer assistant switch', () => {
   const live = readFileSync(

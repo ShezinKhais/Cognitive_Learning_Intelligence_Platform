@@ -102,8 +102,10 @@ export function useLiveSession(
   )
   const socketRef = useRef<WebSocket | null>(null)
   const readyRef = useRef(false)
+  const pendingAnswerId = useRef<string | null>(null)
 
   useEffect(() => {
+    pendingAnswerId.current = null
     const token = getAccessToken()
     if (!token) {
       dispatch({ type: 'connection', status: 'disconnected' })
@@ -318,6 +320,9 @@ export function useLiveSession(
             const payload = parseAnswerReceipt(event.data)
 
             if (payload) {
+              if (!payload.accepted && pendingAnswerId.current === payload.question_id) {
+                pendingAnswerId.current = null
+              }
               dispatch({
                 type: 'answer-receipt',
                 payload,
@@ -591,6 +596,7 @@ export function useLiveSession(
     const questionId = checkpoint.question.question_id
 
     const timer = window.setTimeout(() => {
+      if (pendingAnswerId.current === questionId) pendingAnswerId.current = null
       dispatch({
         type: 'answer-confirmation-unknown',
         questionId,
@@ -681,6 +687,10 @@ export function useLiveSession(
       return false
     }
 
+    const questionId = checkpoint.question.question_id
+    // A second activation can arrive before React renders the submitting state.
+    if (pendingAnswerId.current === questionId) return false
+
     const answer: AnswerSubmission = {}
 
     if (checkpoint.question.interaction) {
@@ -717,12 +727,13 @@ export function useLiveSession(
       : 0
 
     const sent = send('answer.submit', {
-      question_id: checkpoint.question.question_id,
+      question_id: questionId,
       ...answer,
       client_elapsed_ms: Math.round(clientElapsed),
     })
 
     if (sent) {
+      pendingAnswerId.current = questionId
       if (option !== undefined) dispatch({ type: 'select-option', option })
       dispatch({ type: 'answer-sent' })
     }

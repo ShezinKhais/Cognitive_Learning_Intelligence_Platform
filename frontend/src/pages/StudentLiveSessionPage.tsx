@@ -494,8 +494,8 @@ export function LiveSessionPanel({
           </button>
         )}
 
-        {!dialog && !focusedCheckpoint && (
-          <div hidden={assistant && activeView === 'chat'}>
+        {!dialog && (
+          <div hidden={focusedCheckpoint || (assistant && activeView === 'chat')}>
             <DiscussionPanel
               key={`discussion-${session.id}`}
               sessionId={session.id}
