@@ -31,9 +31,13 @@ class DatabaseTopicAnswers:
         async with get_session_factory()() as db:
             return await _session_answers(db, session_id)
 
-    async def session_topics(self, session_id: UUID) -> list[TopicDifficulty]:
+    async def session_topics(
+        self, session_id: UUID, *, include_small_samples: bool = False
+    ) -> list[TopicDifficulty]:
         """The session's topics, hardest first."""
-        return topic_difficulty(await self.session_answers(session_id))
+        return topic_difficulty(
+            await self.session_answers(session_id), include_small_samples=include_small_samples
+        )
 
 
 async def _session_answers(db: AsyncSession, session_id: UUID) -> list[LabelledAnswer]:

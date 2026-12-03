@@ -2,10 +2,12 @@ import { useState } from 'react'
 
 import { Tag } from '../../components/ui/primitives'
 import {
-  CAMERA_FOOTNOTE,
+  cameraFootnote,
+  cameraMinutesLabel,
   cameraPercent,
   cameraSharedLabel,
   cameraVerdict,
+  chartLayout,
   formatClock,
   type CameraMinute,
   type CameraSummary,
@@ -26,7 +28,7 @@ export default function CameraResults({ camera }: { camera: CameraSummary }) {
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="Shared camera" value={cameraSharedLabel(camera)} hint="students" />
-        <Stat label="Camera data" value={`${camera.camera_minutes}`} hint="minutes, all students" />
+        <Stat label="Camera data" value={cameraMinutesLabel(camera)} hint="minutes, all students" />
         <Stat label="Face found" value={cameraPercent(camera.face_found_ratio)} hint="of camera time" />
         <Stat label="Looking at screen" value={cameraPercent(camera.gaze_on_screen_ratio)} hint="of camera time" />
       </dl>
@@ -34,10 +36,10 @@ export default function CameraResults({ camera }: { camera: CameraSummary }) {
         <MinuteChart minutes={camera.per_minute} />
       ) : camera.students_with_camera > 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          The minute-by-minute line appears when at least 3 students shared a camera in the same minutes.
+          The minute-by-minute line appears when at least {camera.min_students} students shared a camera in the same minutes.
         </p>
       ) : null}
-      <p className="mt-4 text-xs italic text-muted-foreground">{CAMERA_FOOTNOTE}</p>
+      <p className="mt-4 text-xs italic text-muted-foreground">{cameraFootnote(camera)}</p>
     </div>
   )
 }
@@ -66,7 +68,9 @@ function MinuteChart({ minutes }: { minutes: CameraMinute[] }) {
   const [table, setTable] = useState(false)
   const innerW = W - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
-  const x = (i: number) => PAD.left + (minutes.length === 1 ? innerW / 2 : (i / (minutes.length - 1)) * innerW)
+  // Each point sits at its real time; missing minutes leave a gap in the line.
+  const layout = chartLayout(minutes)
+  const x = (i: number) => PAD.left + layout.x[i] * innerW
   const y = (ratio: number) => PAD.top + (1 - ratio) * innerH
   const path = (key: (typeof SERIES)[number]['key']) => {
     let d = ''
@@ -77,7 +81,7 @@ function MinuteChart({ minutes }: { minutes: CameraMinute[] }) {
         open = false
         return
       }
-      d += `${open ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)} `
+      d += `${open && !layout.breaks[i] ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)} `
       open = true
     })
     return d.trim()
@@ -145,6 +149,17 @@ function MinuteChart({ minutes }: { minutes: CameraMinute[] }) {
             {SERIES.map((s) => (
               <path key={s.key} d={path(s.key)} fill="none" stroke={s.colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             ))}
+            {/* A point with a gap on both sides has no line to sit on: draw it as a dot. */}
+            {SERIES.map((s) =>
+              minutes.map((m, i) => {
+                const value = m[s.key]
+                const joinsBefore = i > 0 && !layout.breaks[i] && minutes[i - 1][s.key] !== null
+                const joinsAfter = i < minutes.length - 1 && !layout.breaks[i + 1] && minutes[i + 1][s.key] !== null
+                return value === null || joinsBefore || joinsAfter ? null : (
+                  <circle key={`${s.key}-${m.minute}`} cx={x(i)} cy={y(value)} r={3} fill={s.colour} />
+                )
+              }),
+            )}
             {hover !== null &&
               SERIES.map((s) => {
                 const value = minutes[hover][s.key]
@@ -153,13 +168,14 @@ function MinuteChart({ minutes }: { minutes: CameraMinute[] }) {
                 )
               })}
             {minutes.map((m, i) => {
-              const half = minutes.length > 1 ? innerW / (minutes.length - 1) / 2 : innerW / 2
+              const left = i === 0 ? PAD.left : (x(i - 1) + x(i)) / 2
+              const right = i === minutes.length - 1 ? W - PAD.right : (x(i) + x(i + 1)) / 2
               return (
                 <rect
                   key={m.minute}
-                  x={x(i) - half}
+                  x={left}
                   y={PAD.top}
-                  width={half * 2}
+                  width={Math.max(1, right - left)}
                   height={innerH}
                   fill="transparent"
                   onMouseEnter={() => setHover(i)}

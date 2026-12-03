@@ -1047,7 +1047,7 @@
         "type": "string"
       },
       "CameraMinuteOut": {
-        "description": "The class average for one minute, shown only when enough students\nshared their camera in it that nobody can be picked out.",
+        "description": "The class average for one minute. Each figure is None unless at least\nmin_students students contributed to that figure in that minute.",
         "properties": {
           "face_found_ratio": {
             "anyOf": [
@@ -1096,10 +1096,17 @@
       "CameraSummaryOut": {
         "properties": {
           "camera_minutes": {
-            "description": "Minutes of camera readings, all students.",
-            "minimum": 0.0,
-            "title": "Camera Minutes",
-            "type": "number"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Minutes of camera readings, all students. None below min_students.",
+            "title": "Camera Minutes"
           },
           "face_found_ratio": {
             "anyOf": [
@@ -1112,7 +1119,7 @@
                 "type": "null"
               }
             ],
-            "description": "Share of camera time a face was found.",
+            "description": "Share of face-reading time a face was found. None below min_students.",
             "title": "Face Found Ratio"
           },
           "gaze_on_screen_ratio": {
@@ -1126,8 +1133,14 @@
                 "type": "null"
               }
             ],
-            "description": "Share of camera time spent looking at the screen.",
+            "description": "Share of gaze-reading time spent on the screen. None below min_students.",
             "title": "Gaze On Screen Ratio"
+          },
+          "min_students": {
+            "description": "The fewest students behind any figure built from readings.",
+            "minimum": 1.0,
+            "title": "Min Students",
+            "type": "integer"
           },
           "monitoring_enabled": {
             "description": "Whether engagement monitoring was on for the session.",
@@ -1135,7 +1148,7 @@
             "type": "boolean"
           },
           "per_minute": {
-            "description": "Oldest first. Minutes with too few cameras are left out.",
+            "description": "Oldest first. A minute with no figure to show is left out.",
             "items": {
               "$ref": "#/components/schemas/CameraMinuteOut"
             },
@@ -1162,7 +1175,7 @@
           "monitoring_enabled",
           "students_total",
           "students_with_camera",
-          "camera_minutes",
+          "min_students",
           "verdict"
         ],
         "title": "CameraSummaryOut",
@@ -1172,6 +1185,7 @@
         "enum": [
           "worked",
           "face_rarely_found",
+          "too_little_data",
           "no_data"
         ],
         "title": "CameraVerdict",
@@ -6160,7 +6174,7 @@
                 "type": "null"
               }
             ],
-            "description": "Class camera totals, as /camera serves them."
+            "description": "Class camera totals, as /camera serves them. None while the session runs."
           },
           "course_code": {
             "title": "Course Code",

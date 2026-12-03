@@ -164,12 +164,15 @@ def test_binary_storage_is_limited_to_consideration_evidence() -> None:
 def test_no_table_stores_a_raw_attention_reading() -> None:
     """Only the explicitly approved minute aggregates may use visual names.
 
-    These derived ratios are not raw frames, landmarks or per-frame readings.
+    These derived ratios are not raw frames, landmarks or per-frame readings,
+    and the two durations are how many seconds of the minute each ratio covers.
     No other table (or newly added column) receives a blanket exemption.
     """
     aggregates = {
         "attention_signal_summary.gaze_on_screen_ratio",
         "attention_signal_summary.face_present_ratio",
+        "attention_signal_summary.gaze_seconds",
+        "attention_signal_summary.face_seconds",
     }
     names = {
         f"{table.name}.{column.name}"
@@ -195,9 +198,17 @@ def test_attention_summary_is_a_bounded_schema_of_derived_scalars() -> None:
         "gaze_on_screen_ratio",
         "face_present_ratio",
         "speaking_ratio",
+        "face_seconds",
+        "gaze_seconds",
         "recorded_at",
     }
-    for name in ("gaze_on_screen_ratio", "face_present_ratio", "speaking_ratio"):
+    for name in (
+        "gaze_on_screen_ratio",
+        "face_present_ratio",
+        "speaking_ratio",
+        "face_seconds",
+        "gaze_seconds",
+    ):
         assert isinstance(columns[name].type, Float)
         assert columns[name].nullable  # Unavailable signals are not forced to zero.
 

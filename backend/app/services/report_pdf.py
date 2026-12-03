@@ -99,12 +99,22 @@ def _topics(report: SessionReport) -> list:
         return [_text("No answers were marked in this session.")]
     return [
         _table(
-            ["Topic", "Level", "Answers", "Mastered", "Partial", "Struggling", "Uncertain"],
-            (0.3, 0.15, 0.11, 0.11, 0.11, 0.11, 0.11),
+            [
+                "Topic",
+                "Level",
+                "Score",
+                "Answers",
+                "Mastered",
+                "Partial",
+                "Struggling",
+                "Uncertain",
+            ],
+            (0.23, 0.15, 0.09, 0.10, 0.11, 0.10, 0.11, 0.11),
             [
                 [
                     t.topic,
-                    t.level.value if t.level else "too few answers",
+                    t.level.value if t.level else "Small sample",
+                    f"{t.score:.2f}" if t.score is not None else "—",
                     t.answers,
                     t.mastered,
                     t.partial,
@@ -193,18 +203,22 @@ _VERDICT = {
     CameraVerdict.FACE_RARELY_FOUND: (
         "Cameras were on, but rarely found a face. Lighting or camera placement may need a look."
     ),
+    CameraVerdict.TOO_LITTLE_DATA: (
+        "Too little camera data to say whether the camera worked: too few students shared one, "
+        "or faces were looked for too briefly."
+    ),
     CameraVerdict.NO_DATA: "No camera data this session.",
 }
 
 
 def _percent(ratio: float | None) -> str:
-    return "no data" if ratio is None else f"{round(ratio * 100)}%"
+    return "not shown" if ratio is None else f"{round(ratio * 100)}%"
 
 
 def _camera(report: SessionReport) -> list:
     camera = report.camera
     if camera is None:
-        return [_text("Camera results were not available for this report.")]
+        return [_text("Camera results are shown once the session has ended.")]
     verdict = _VERDICT[camera.verdict]
     if camera.verdict is CameraVerdict.NO_DATA and not camera.monitoring_enabled:
         verdict = "No camera data: engagement monitoring was off for this session."
@@ -216,7 +230,7 @@ def _camera(report: SessionReport) -> list:
             [
                 [
                     f"{camera.students_with_camera} of {camera.students_total} students",
-                    f"{camera.camera_minutes:g}",
+                    "not shown" if camera.camera_minutes is None else f"{camera.camera_minutes:g}",
                     _percent(camera.face_found_ratio),
                     _percent(camera.gaze_on_screen_ratio),
                 ]
@@ -242,8 +256,9 @@ def _camera(report: SessionReport) -> list:
         ]
     parts.append(
         _text(
-            "Class totals only; no student is named. The camera is an optional extra in "
-            "engagement estimates. It never affects comprehension or marks.",
+            f"Class totals only; no student is named. A figure is shown only when at least "
+            f"{camera.min_students} students contributed to it. The camera is an optional extra "
+            "in engagement estimates. It never affects comprehension or marks.",
             "Italic",
         )
     )

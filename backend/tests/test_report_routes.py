@@ -121,8 +121,9 @@ async def test_a_report_is_accepted_at_once_and_ready_soon_after(db, lecturer_se
     report = done["report"]
     assert (report["course_code"], report["title"]) == (course.code, "Week 1")
     assert report["participation"]["answers"] == 1
-    # The same figures the lecturer's other views show, so the two never disagree.
-    assert report["topics"] == client.get(f"/api/v1/sessions/{session['id']}/topics").json()
+    [live_topic] = client.get(f"/api/v1/sessions/{session['id']}/topics").json()
+    assert live_topic["score"] is None and live_topic["level"] is None
+    assert report["topics"] == [{**live_topic, "score": 1.0}]
     assert report["alerts"] == client.get(f"/api/v1/sessions/{session['id']}/alerts").json()
     # Built from the breakdown the results page shows, so it counts the same students.
     breakdown = client.get(f"/api/v1/sessions/{session['id']}/breakdown").json()

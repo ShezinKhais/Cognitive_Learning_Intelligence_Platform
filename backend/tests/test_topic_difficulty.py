@@ -81,6 +81,18 @@ def test_too_few_answers_get_no_level():
     assert topic.score is None and topic.level is None
 
 
+def test_report_shows_observed_difficulty_without_rating_a_small_sample():
+    [topic] = topic_difficulty(
+        answers("Recursion", ["mastered", "partial", "struggling"]),
+        include_small_samples=True,
+    )
+
+    assert topic.answers == 3
+    assert topic.score == pytest.approx(0.5)
+    assert topic.level is None
+    assert topic_difficulty([], include_small_samples=True) == []
+
+
 def test_topics_are_ranked_hardest_first_with_unrated_last():
     ranked = topic_difficulty(
         answers("Easy", ["mastered"] * 5, question="e")

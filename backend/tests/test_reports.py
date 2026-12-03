@@ -303,7 +303,7 @@ def test_text_that_looks_like_markup_is_printed_as_written() -> None:
         partial=0,
         struggling=0,
         uncertain=0,
-        score=None,
+        score=0.0,
         level=None,
         expected=None,
     )
@@ -312,7 +312,7 @@ def test_text_that_looks_like_markup_is_printed_as_written() -> None:
 
     assert "Tags <b>bold</b> & <a href" in text
     assert "A & B <i>" in text
-    assert "too few answers" in text
+    assert "Small sample" in text and "0.00" in text
 
 
 def test_text_the_font_cannot_draw_does_not_stop_the_report() -> None:
