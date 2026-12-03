@@ -2,6 +2,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
 } from 'react'
@@ -104,8 +105,16 @@ export function useLiveSession(
   const readyRef = useRef(false)
   const pendingAnswerId = useRef<string | null>(null)
 
+  // Release the guard when the reducer gives the student another chance to answer.
+  const answerPhase = state.checkpoint?.phase
+  const activeQuestionId = state.checkpoint?.question.question_id
+  useLayoutEffect(() => {
+    if (answerPhase === 'answering' || answerPhase === 'rejected') {
+      pendingAnswerId.current = null
+    }
+  }, [activeQuestionId, answerPhase])
+
   useEffect(() => {
-    pendingAnswerId.current = null
     const token = getAccessToken()
     if (!token) {
       dispatch({ type: 'connection', status: 'disconnected' })
@@ -320,9 +329,6 @@ export function useLiveSession(
             const payload = parseAnswerReceipt(event.data)
 
             if (payload) {
-              if (!payload.accepted && pendingAnswerId.current === payload.question_id) {
-                pendingAnswerId.current = null
-              }
               dispatch({
                 type: 'answer-receipt',
                 payload,
@@ -596,7 +602,6 @@ export function useLiveSession(
     const questionId = checkpoint.question.question_id
 
     const timer = window.setTimeout(() => {
-      if (pendingAnswerId.current === questionId) pendingAnswerId.current = null
       dispatch({
         type: 'answer-confirmation-unknown',
         questionId,

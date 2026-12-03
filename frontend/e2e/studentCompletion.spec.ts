@@ -297,7 +297,6 @@ for (const frame of ['sidePanel', 'dialog'] as const) {
     let submissions = 0
     let resumedFrom: number | undefined
     let deliver: (() => void) | undefined
-    let confirmRecoveredAnswer: (() => void) | undefined
     await page.route('**/api/v1/auth/**', route => route.fulfill({ json: {
       id: 'student', role: 'student', email: 'student@example.test', full_name: 'Synthetic student', consents: ['terms'],
     } }))
@@ -326,7 +325,6 @@ for (const frame of ['sidePanel', 'dialog'] as const) {
             resumed_from_seq: resumedFrom ?? null, stream_id: 'teams-quick-checkpoint' })
           if (resumedFrom !== undefined) {
             deliverQuestion(4)
-            confirmRecoveredAnswer = () => receipt(5, true, null)
           } else {
             emit('session.state', 1, { session_id: 'completion-session', status: 'active', paused: false,
               participant_count: 1, active_question_id: 'checkpoint', questions_delivered: 1 })
@@ -340,8 +338,10 @@ for (const frame of ['sidePanel', 'dialog'] as const) {
             receipt(3, true, null)
           } else if (submissions === 1) {
             receipt(3, false, 'Please try again.')
-          } else {
+          } else if (submissions === 2) {
             void ws.close({ code: 1012, reason: 'Synthetic reconnect' })
+          } else {
+            receipt(5, true, null)
           }
         }
       })
@@ -375,13 +375,13 @@ for (const frame of ['sidePanel', 'dialog'] as const) {
       expect(submissions).toBe(1)
       await answer.click()
       await expect.poll(() => resumedFrom).toBe(3)
-      await expect(page.getByText('Saving your answer…', { exact: true })).toBeVisible()
-      await expect(answer).toBeDisabled()
-      confirmRecoveredAnswer!()
+      await expect(answer).toBeEnabled()
+      expect(submissions).toBe(2)
+      await answer.click()
     }
     await expect.poll(() => selected).toBe(3)
     await expect(page.getByText('Answer received', { exact: true })).toBeVisible()
-    expect(submissions).toBe(frame === 'dialog' ? 1 : 2)
+    expect(submissions).toBe(frame === 'dialog' ? 1 : 3)
     if (frame === 'sidePanel') {
       await expect(discussion).toBeVisible()
       await expect(discussion).toHaveAttribute('data-test-mounted', 'true')
