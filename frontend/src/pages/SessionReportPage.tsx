@@ -10,7 +10,7 @@ import { difficultyLabel, type TopicDifficulty } from '../features/intelligence/
 import { getSessionTopics } from '../features/intelligence/topicRecoveryApi'
 import SessionStrip, { StripLegend } from '../features/sessions/SessionStrip'
 import { formatWhen, statusLabel, statusTone } from '../features/sessions/format'
-import { DownloadResults, QuestionTable, StudentTable } from '../features/sessions/SessionBreakdown'
+import { DownloadResults, PerformanceSummary, QuestionTable, StudentTable } from '../features/sessions/SessionBreakdown'
 import {
   getBreakdown,
   getSession,
@@ -123,6 +123,13 @@ export default function SessionReportPage() {
           <>
             <Panel title="Question by question" description="In the order they were asked. The right answer is in green." className="mb-6">
               <QuestionTable questions={breakdown.questions} />
+            </Panel>
+            <Panel
+              title="Highest and lowest performing students"
+              description="From each student's marked answers. Use it to see who to check in with, not as a grade."
+              className="mb-6"
+            >
+              <PerformanceSummary students={breakdown.students} />
             </Panel>
             <Panel title="Students" description="Everyone who answered or missed a question." className="mb-6">
               <StudentTable students={breakdown.students} />
