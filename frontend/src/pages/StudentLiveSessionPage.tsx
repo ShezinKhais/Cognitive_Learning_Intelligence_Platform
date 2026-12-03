@@ -226,10 +226,15 @@ export function LiveSessionPanel({
     state.answeredIds.length + (state.checkpoint ? 1 : 0),
   )
 
+  const compactMcq = (clip || dialog) && Boolean(
+    targetCheckpoint?.question.options?.length && !targetCheckpoint.question.interaction,
+  )
+  const focusedCheckpoint = compactMcq && (!assistant || activeView === 'class')
+
   const panel = (
-    <div className={`bg-background ${clip ? 'px-3 py-3' : `px-4 py-5 ${compact ? '' : 'sm:px-6 sm:py-8'}`}`}>
+    <div className={`bg-background ${focusedCheckpoint ? 'p-2' : clip ? 'px-3 py-3' : `px-4 py-5 ${compact ? '' : 'sm:px-6 sm:py-8'}`}`}>
       <div className={`mx-auto ${compact ? 'max-w-xl' : 'max-w-4xl'}`}>
-        <Reveal index={0} enabled={clip}>
+        {!focusedCheckpoint && <Reveal index={0} enabled={clip}>
         <header
           className={
             clip
@@ -307,10 +312,10 @@ export function LiveSessionPanel({
               enabled={state.connection === 'connected' && !state.paused} />
           )}
         </header>
-        </Reveal>
+        </Reveal>}
 
         {!finished && <ConnectionNotice status={state.connection} />}
-        {clip && !dialog && LOCAL_ATTENTION_ENABLED && !finished && (
+        {clip && !dialog && LOCAL_ATTENTION_ENABLED && !finished && !focusedCheckpoint && (
           <p className="mt-3 text-xs text-muted-foreground">
             Optional sensing is off in this compact panel. Use the main app to manage camera and microphone indicators.
           </p>
@@ -341,7 +346,7 @@ export function LiveSessionPanel({
             value={activeView}
             onChange={setActiveView}
             stretch
-            className="mt-5 rounded-xl"
+            className={focusedCheckpoint ? 'mb-2 rounded-xl' : 'mt-5 rounded-xl'}
             segments={[
               { key: 'class', label: 'Live class' },
               {
@@ -402,7 +407,7 @@ export function LiveSessionPanel({
           )}
         <Reveal index={2} enabled={clip}>
         <section
-          className="mt-5"
+          className={focusedCheckpoint ? '' : 'mt-5'}
           aria-live="polite"
               hidden={!dialog && assistant && activeView !== 'class'}
         >
@@ -440,6 +445,7 @@ export function LiveSessionPanel({
                     checkpoint={state.checkpoint}
                     secondsRemaining={secondsRemaining}
                     serverAuthoritative={dialog}
+                    quickChoice={compactMcq}
                     connected={state.connection === 'connected'}
                     onSelectOption={selectOption}
                     onSetFreeText={setFreeText}
@@ -476,7 +482,7 @@ export function LiveSessionPanel({
         </section>
         </Reveal>
 
-        {!dialog && (
+        {!dialog && !focusedCheckpoint && (
           <div hidden={assistant && activeView === 'chat'}>
             <DiscussionPanel
               key={`discussion-${session.id}`}
@@ -528,7 +534,7 @@ export function LiveSessionPanel({
             />
           </div>
         )}
-        {compact && (
+        {compact && !focusedCheckpoint && (
           <footer className="mt-6 flex justify-center gap-4 text-xs text-muted-foreground">
             <Link to="/privacy" className="underline underline-offset-2">Privacy notice</Link>
             <Link to="/terms" className="underline underline-offset-2">Terms of use</Link>
@@ -620,6 +626,7 @@ function CheckpointCard({
   checkpoint,
   secondsRemaining,
   serverAuthoritative = false,
+  quickChoice = false,
   connected,
   onSelectOption,
   onSetFreeText,
@@ -628,10 +635,11 @@ function CheckpointCard({
   checkpoint: CheckpointState
   secondsRemaining: number
   serverAuthoritative?: boolean
+  quickChoice?: boolean
   connected: boolean
   onSelectOption: (option: number) => void
   onSetFreeText: (value: string) => void
-  onSubmit: () => boolean
+  onSubmit: (option?: number) => boolean
 }) {
   const { question } = checkpoint
 
@@ -662,7 +670,7 @@ function CheckpointCard({
 
   return (
     <article className="overflow-hidden rounded-lg border-2 border-primary/40 bg-card shadow-[var(--shadow-card-hover)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-7">
+      <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-border ${quickChoice ? 'px-3 py-2' : 'px-5 py-4 sm:px-7'}`}>
         <div>
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
             <span aria-hidden className="relative flex h-2 w-2">
@@ -715,14 +723,29 @@ function CheckpointCard({
         />
       </div>
 
-      <div className="p-5 sm:p-7">
-        <h2 className="text-xl font-semibold leading-snug">
+      <div className={quickChoice ? 'p-3' : 'p-5 sm:p-7'}>
+        <h2 className={quickChoice ? 'break-words text-base font-semibold leading-snug' : 'text-xl font-semibold leading-snug'}>
           {question.prompt}
         </h2>
 
         {question.interaction ? (
           <InteractiveCheckpointAnswer interaction={question.interaction}
             draft={checkpoint.freeText} disabled={!editable} onChange={onSetFreeText} />
+        ) : quickChoice && question.options?.length ? (
+          <fieldset className="mt-2 grid gap-1.5" disabled={!editable}>
+            <legend className="sr-only">Answer choices</legend>
+            <p className="text-xs text-muted-foreground">Choose an answer to submit it.</p>
+            {question.options.map((option, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => { if (editable) onSubmit(index) }}
+                className="min-h-9 break-words rounded-lg border border-border px-2.5 py-1.5 text-left text-sm leading-snug hover:border-primary hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-65"
+              >
+                {option}
+              </button>
+            ))}
+          </fieldset>
         ) : hasOptions ? (
           <fieldset
             className="mt-6 grid gap-3"
@@ -793,13 +816,13 @@ function CheckpointCard({
 
         <CheckpointOutcome checkpoint={checkpoint} />
 
-        {(
+        {!quickChoice && (
           checkpoint.phase === 'answering' ||
           checkpoint.phase === 'rejected'
         ) && (
           <button
             type="button"
-            onClick={onSubmit}
+            onClick={() => onSubmit()}
             disabled={!editable || !answerPresent}
             className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
           >

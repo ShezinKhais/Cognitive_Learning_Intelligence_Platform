@@ -288,3 +288,60 @@ test('a checkpoint notifies students in the tutor and its missed notice can be d
   ask('second', 'Synthetic next checkpoint?')
   await expect(page.getByRole('heading', { name: 'Synthetic next checkpoint?' })).toBeVisible()
 })
+
+for (const frame of ['sidePanel', 'dialog'] as const) {
+  test(`Teams ${frame} fits a four-option checkpoint and submits on activation`, async ({ page }) => {
+    const viewport = frame === 'sidePanel' ? { width: 320, height: 430 } : { width: 480, height: 520 }
+    await page.setViewportSize(viewport)
+    let selected: number | undefined
+    let submissions = 0
+    await page.route('**/api/v1/auth/**', route => route.fulfill({ json: {
+      id: 'student', role: 'student', email: 'student@example.test', full_name: 'Synthetic student', consents: ['terms'],
+    } }))
+    const options = [
+      'By creating multiple copies of the same signed-in account',
+      'By asking the device to remember the course name',
+      'By checking that the user has a valid session before returning the requested resource',
+      'By storing all available user roles directly on the login page',
+    ]
+    await page.routeWebSocket('**/ws/session', ws => {
+      const emit = (type: string, seq: number, data: object) =>
+        ws.send(JSON.stringify({ type, seq, ts: new Date().toISOString(), data }))
+      ws.onMessage(message => {
+        const event = JSON.parse(String(message))
+        if (event.type === 'auth') {
+          emit('ready', 0, { user_id: 'student', session_id: 'completion-session',
+            resumed_from_seq: null, stream_id: 'teams-quick-checkpoint' })
+          emit('session.state', 1, { session_id: 'completion-session', status: 'active', paused: false,
+            participant_count: 1, active_question_id: 'checkpoint', questions_delivered: 1 })
+          emit('question.delivered', 2, { question_id: 'checkpoint',
+            prompt: 'How should an application check access to a resource during a session?',
+            options, source_slide: 3, closes_at: new Date(Date.now() + 60_000).toISOString(), window_seconds: 60 })
+        }
+        if (event.type === 'answer.submit') {
+          selected = event.data.selected_option
+          submissions++
+          emit('answer.receipt', 3, { question_id: 'checkpoint', accepted: true,
+            received_at: new Date().toISOString(), reason: null })
+        }
+      })
+    })
+    await page.goto(`/e2e/harness/index.html?socket=student-panel&compact=1&frame=${frame}`)
+    await expect(page.getByText('Choose an answer to submit it.')).toBeVisible()
+    for (const option of options) {
+      await expect(page.getByRole('button', { name: option, exact: true })).toBeInViewport({ ratio: 1 })
+    }
+    await expect(page.getByRole('button', { name: 'Submit answer' })).toHaveCount(0)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    const answer = page.getByRole('button', { name: options[3], exact: true })
+    if (frame === 'dialog') {
+      await answer.focus()
+      await page.keyboard.press('Enter')
+    } else {
+      await answer.click()
+    }
+    await expect.poll(() => selected).toBe(3)
+    await expect(page.getByText('Answer received', { exact: true })).toBeVisible()
+    expect(submissions).toBe(1)
+  })
+}

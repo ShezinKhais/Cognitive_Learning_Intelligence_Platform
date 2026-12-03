@@ -668,7 +668,7 @@ export function useLiveSession(
     })
   }, [])
 
-  const submitAnswer = useCallback((): boolean => {
+  const submitAnswer = useCallback((option?: number): boolean => {
     const checkpoint = state.checkpoint
 
     if (
@@ -688,11 +688,12 @@ export function useLiveSession(
       if (!order) return false
       answer.answer_order = order
     } else if (checkpoint.question.options?.length) {
-      if (checkpoint.selectedOption === null) {
+      const choice = option ?? checkpoint.selectedOption
+      if (choice === null || !Number.isInteger(choice) || choice < 0 || choice >= checkpoint.question.options.length) {
         return false
       }
 
-      answer.selected_option = checkpoint.selectedOption
+      answer.selected_option = choice
     } else {
       const text = checkpoint.freeText.trim()
 
@@ -722,6 +723,7 @@ export function useLiveSession(
     })
 
     if (sent) {
+      if (option !== undefined) dispatch({ type: 'select-option', option })
       dispatch({ type: 'answer-sent' })
     }
 
