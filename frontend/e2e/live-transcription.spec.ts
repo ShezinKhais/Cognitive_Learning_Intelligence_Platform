@@ -207,6 +207,18 @@ test('a stopped capture stays stopped after reopening the class', async ({ page 
   expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
 })
 
+test('leaving the class while capturing ends it, and reopening does not restart it', async ({ page }) => {
+  await signedInAs(page, 'lecturer-a')
+  await start(page)
+  // Navigating inside the app unmounts the panel without a pagehide.
+  await page.evaluate(() => (window as any).unmountHarness())
+  await allStopped(page)
+  await page.reload()
+  await expect(confirmBox(page)).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Start live transcription' })).toBeDisabled()
+  expect(await page.evaluate(() => (window as any).liveProbe.requests)).toBe(0)
+})
+
 test('with automatic start off, a confirmation before class does not arm it', async ({ page }) => {
   await signedInAs(page, 'lecturer-a')
   await page.route('**/live-transcription', route => route.fulfill({ json: { configured: true, running: false, session_running: false, capture_id: null, language: 'en' } }))

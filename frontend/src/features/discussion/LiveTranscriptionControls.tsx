@@ -165,13 +165,17 @@ export default function LiveTranscriptionControls({ sessionId, onUpdate, onRunni
     return () => {
       stopped = true
       statusAbort?.abort()
+      // Leaving the page ends a capture just as Stop does, so the class does
+      // not start again by itself when it is reopened.
+      const capturing = Boolean(capture.current || starting.current)
       cancelStarting()
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', pagehide)
       releaseActive()
+      if (capturing && userRef.current) write(confirmationKey(userRef.current, sessionId), null)
     }
     // Capture is tied to this session and must not restart on ordinary renders.
-  }, [path, cancelStarting, releaseActive, stop])
+  }, [path, sessionId, cancelStarting, releaseActive, stop])
 
   async function drain(item: Capture) {
     if (item.working) return
