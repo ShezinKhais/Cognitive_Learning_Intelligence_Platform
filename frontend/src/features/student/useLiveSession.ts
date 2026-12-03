@@ -2,6 +2,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
 } from 'react'
@@ -102,6 +103,16 @@ export function useLiveSession(
   )
   const socketRef = useRef<WebSocket | null>(null)
   const readyRef = useRef(false)
+  const pendingAnswerId = useRef<string | null>(null)
+
+  // Release the guard when the reducer gives the student another chance to answer.
+  const answerPhase = state.checkpoint?.phase
+  const activeQuestionId = state.checkpoint?.question.question_id
+  useLayoutEffect(() => {
+    if (answerPhase === 'answering' || answerPhase === 'rejected') {
+      pendingAnswerId.current = null
+    }
+  }, [activeQuestionId, answerPhase])
 
   useEffect(() => {
     const token = getAccessToken()
@@ -668,7 +679,7 @@ export function useLiveSession(
     })
   }, [])
 
-  const submitAnswer = useCallback((): boolean => {
+  const submitAnswer = useCallback((option?: number): boolean => {
     const checkpoint = state.checkpoint
 
     if (
@@ -681,6 +692,10 @@ export function useLiveSession(
       return false
     }
 
+    const questionId = checkpoint.question.question_id
+    // A second activation can arrive before React renders the submitting state.
+    if (pendingAnswerId.current === questionId) return false
+
     const answer: AnswerSubmission = {}
 
     if (checkpoint.question.interaction) {
@@ -688,11 +703,12 @@ export function useLiveSession(
       if (!order) return false
       answer.answer_order = order
     } else if (checkpoint.question.options?.length) {
-      if (checkpoint.selectedOption === null) {
+      const choice = option ?? checkpoint.selectedOption
+      if (choice === null || !Number.isInteger(choice) || choice < 0 || choice >= checkpoint.question.options.length) {
         return false
       }
 
-      answer.selected_option = checkpoint.selectedOption
+      answer.selected_option = choice
     } else {
       const text = checkpoint.freeText.trim()
 
@@ -716,12 +732,14 @@ export function useLiveSession(
       : 0
 
     const sent = send('answer.submit', {
-      question_id: checkpoint.question.question_id,
+      question_id: questionId,
       ...answer,
       client_elapsed_ms: Math.round(clientElapsed),
     })
 
     if (sent) {
+      pendingAnswerId.current = questionId
+      if (option !== undefined) dispatch({ type: 'select-option', option })
       dispatch({ type: 'answer-sent' })
     }
 
