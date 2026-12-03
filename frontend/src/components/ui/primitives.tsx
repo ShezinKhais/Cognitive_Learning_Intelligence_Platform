@@ -2,6 +2,7 @@ import { useContext, useLayoutEffect, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
+import { defaultPathForRole } from '../../authRouting'
 import { backAction, historyIndex } from '../shell/back'
 import { NAVIGATION } from '../shell/navigation'
 import { PageBackContext } from '../shell/pageBack'
@@ -25,8 +26,10 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
   )
 }
 
-// Every side-menu page, for every role: opened directly, these have no back arrow.
-const TOP_LEVEL = Object.values(NAVIGATION).flatMap((items) => items.map((item) => item.to))
+// Each role's home page: opened directly, it has nowhere to go back to. Every
+// other page has an arrow, since Teams pop-ups and the side panel's class
+// tools open menu pages directly and Teams has no back button of its own.
+const TOP_LEVEL = (Object.keys(NAVIGATION) as (keyof typeof NAVIGATION)[]).map(defaultPathForRole)
 
 /** A back arrow for a page with no fixed parent: back through the pages
  * this tab visited, or home when it was opened directly. Teams has no

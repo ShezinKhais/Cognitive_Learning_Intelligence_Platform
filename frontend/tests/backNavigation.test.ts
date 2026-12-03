@@ -3,22 +3,25 @@ import test from 'node:test'
 
 import { backAction, historyIndex } from '../src/components/shell/back.ts'
 
-const TOP = ['/lecturer/sessions', '/lecturer/materials', '/student']
+// Each role's home page.
+const HOMES = ['/lecturer/sessions', '/student', '/admin']
 
 test('a page reached from another goes back to it', () => {
-  assert.equal(backAction('/lecturer/materials', 3, TOP), 'history')
-  assert.equal(backAction('/lecturer/sessions/abc/results', 1, TOP), 'history')
+  assert.equal(backAction('/lecturer/materials', 3, HOMES), 'history')
+  assert.equal(backAction('/lecturer/sessions/abc/results', 1, HOMES), 'history')
 })
 
-test('a side-menu page opened directly has no back arrow', () => {
-  assert.equal(backAction('/lecturer/sessions', 0, TOP), null)
-  assert.equal(backAction('/lecturer/sessions/', 0, TOP), null)
-  assert.equal(backAction('/', 0, TOP), null)
+test('a home page opened directly has no back arrow', () => {
+  assert.equal(backAction('/lecturer/sessions', 0, HOMES), null)
+  assert.equal(backAction('/lecturer/sessions/', 0, HOMES), null)
+  assert.equal(backAction('/', 0, HOMES), null)
 })
 
-test('a deeper page opened directly goes home', () => {
-  assert.equal(backAction('/lecturer/sessions/abc/results', 0, TOP), 'home')
-  assert.equal(backAction('/materials/xyz/review', 0, TOP), 'home')
+test('any other page opened directly goes home', () => {
+  // Menu pages too: the meeting panel's class tools open them directly.
+  assert.equal(backAction('/lecturer/materials', 0, HOMES), 'home')
+  assert.equal(backAction('/lecturer/sessions/abc/results', 0, HOMES), 'home')
+  assert.equal(backAction('/materials/xyz/review', 0, HOMES), 'home')
 })
 
 test('the history index is read safely', () => {
