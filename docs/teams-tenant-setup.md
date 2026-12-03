@@ -89,6 +89,15 @@ for them with 401.
    `email` and `offline_access`. Then select **Grant admin consent**.
 8. **Manifest** (optional): `"accessTokenAcceptedVersion": 2`. Both token
    versions are accepted.
+9. **API permissions, for C.L.I.P to join class meetings by itself and
+   accept short links:** **Add a permission, Microsoft Graph, Application
+   permissions**, and add `Calendars.Read`, `OnlineMeetings.Read.All`,
+   `TeamsAppInstallation.ReadWriteSelfForChat.All`,
+   `TeamsTab.ReadWriteSelfForChat.All` and `TeamsActivity.Send`. Then
+   **Grant admin consent**, and set `TEAMS_AUTO_JOIN_ENABLED=true` in step 4.
+   What each one is for is in `teams-app/README.md`. Without them C.L.I.P
+   must be added to each meeting from **Apps**, short links are refused,
+   and the backend log names the missing permissions once it starts.
 
 ## 4. Settings
 
@@ -203,6 +212,9 @@ and the real-tenant checks in `docs/teams-checkpoint-notifications.md`.
 | "Only the meeting's organiser can link a session" | Sign in to Teams as the account that scheduled the meeting, or link it as an admin. |
 | "C.L.I.P is not in this meeting yet" | Add C.L.I.P from **Apps** in the meeting, so the bot is in its chat, then pick the session again. |
 | The camera indicator cannot start in Teams | Teams asks for camera permission the first time. Allow it in the device prompt. |
+| A new meeting has no C.L.I.P | Its title has no course code the lecturer teaches, `TEAMS_AUTO_JOIN_ENABLED` is not true, or the step 3.9 permissions are not granted (the backend log names the missing ones). The sweep runs every 5 minutes. |
+| "This is a short Teams link" | `OnlineMeetings.Read.All` (step 3.9) or the Teams application access policy for the organiser is missing, or the lecturer's Teams account is not linked yet. Link from the C.L.I.P panel in the meeting instead. |
+| C.L.I.P shows twice in a meeting | It was added twice. With step 3.9 granted, the next sweep removes the extra tab. |
 
 ## Meeting installation troubleshooting (app package 0.3.2)
 

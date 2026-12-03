@@ -10,9 +10,12 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react'
+import { Link } from 'react-router'
 
 import { MAX_CHAT_QUESTION_LENGTH } from './chatApi'
+import { StudentChatHistoryManager } from './StudentChatHistoryManager'
 import { splitCitations } from './chatState'
 import type { ChatExchange } from './chatTypes'
 import { useSocraticChat } from './useSocraticChat'
@@ -27,6 +30,9 @@ export function SocraticChatPanel({
   sessionId,
   compact = false,
   discussion = false,
+  sessionReview = false,
+  liveCheckpointReview = false,
+  checkpointQuestionId,
   discussionSince,
   discussionUntil,
   discussionRollingMinutes,
@@ -34,12 +40,19 @@ export function SocraticChatPanel({
   sessionId: string
   compact?: boolean
   discussion?: boolean
+  sessionReview?: boolean
+  liveCheckpointReview?: boolean
+  checkpointQuestionId?: string
   discussionSince?: string
   discussionUntil?: string
   discussionRollingMinutes?: number
 }) {
   const {
     state,
+    historyLoading,
+    historyError,
+    saveWarning,
+    retryHistory,
     setDraft,
     submit,
     cancel,
@@ -49,6 +62,7 @@ export function SocraticChatPanel({
   const headingId = useId()
   const end = useRef<HTMLDivElement>(null)
   const active = Boolean(state.activeId)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -63,7 +77,7 @@ export function SocraticChatPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className={`mx-auto flex w-full flex-col ${compact ? 'min-h-[36rem]' : 'min-h-[42rem]'} rounded-xl border border-border bg-card shadow-[var(--shadow-card)]`}
+      className={`mx-auto flex w-full flex-col ${compact ? 'min-h-[20rem] sm:min-h-[30rem]' : 'min-h-[42rem]'} rounded-xl border border-border bg-card shadow-[var(--shadow-card)]`}
     >
       <header className="border-b border-border p-4 sm:p-5">
         <div className="flex items-center gap-3">
@@ -75,13 +89,69 @@ export function SocraticChatPanel({
               {discussion ? 'Ask about the discussion' : 'Socratic learning assistant'}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {discussion ? 'Catch up from published, timestamped meeting notes' : 'Guided hints grounded in your lecturer’s material'}
+              {discussion ? 'Catch up from published, timestamped meeting notes' : 'Lecture material, live catch-up and guided study'}
             </p>
           </div>
         </div>
         <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
-          This assistant helps you reason through a topic. It will guide you instead of giving a final answer.
+          Ask about the material, or ask what you missed for a transcript-based recap. General study guidance is labelled. Checkpoint explanations become available after the response window closes.
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((value) => !value)}
+            aria-expanded={historyOpen}
+            className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+          >
+            {historyOpen ? 'Hide chat history' : 'My chat history'}
+          </button>
+          {historyLoading && (
+            <span role="status" className="text-xs text-muted-foreground">
+              Loading previous conversations…
+            </span>
+          )}
+          {historyError && (
+            <>
+              <span role="alert" className="text-xs text-critical">{historyError}</span>
+              <button type="button" onClick={retryHistory} className="text-xs font-semibold underline">
+                Retry loading previous conversations
+              </button>
+            </>
+          )}
+        </div>
+        {saveWarning && (
+          <p role="status" className="mt-2 text-xs text-muted-foreground">
+            You can read this reply here. C.L.I.P. could not save it to your chat history.
+          </p>
+        )}
+        {historyOpen && <StudentChatHistoryManager />}
+        {liveCheckpointReview && <button type="button"
+          className="mt-3 mr-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+          disabled={active} onClick={() => void submit('What did I miss in the lecture?')}>
+          Catch me up on the lecture
+        </button>}
+        {liveCheckpointReview && (
+          <button
+            type="button"
+            disabled={active}
+            onClick={() => void submit(checkpointQuestionId ? 'Explain my selected checkpoint answer' : 'Explain my last incorrect checkpoint answer', checkpointQuestionId)}
+            className="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+          >
+            {checkpointQuestionId
+              ? 'Explain my selected checkpoint answer'
+              : 'Explain my last incorrect checkpoint answer'}
+          </button>
+        )}
+        {sessionReview && !discussion && (
+          <button
+            type="button"
+            disabled={active}
+            onClick={() => void submit('What should I revise?')}
+            className="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+          >
+            What should I revise?
+          </button>
+        )}
       </header>
 
       <div
@@ -96,6 +166,7 @@ export function SocraticChatPanel({
             <Exchange
               key={exchange.id}
               exchange={exchange}
+              discussion={discussion}
               onFollowUp={askFollowUp}
               disabled={active}
             />
@@ -194,10 +265,12 @@ function ChatWelcome({ onSelect, discussion }: { onSelect: (prompt: string) => v
 
 function Exchange({
   exchange,
+  discussion,
   onFollowUp,
   disabled,
 }: {
   exchange: ChatExchange
+  discussion: boolean
   onFollowUp: (prompt: string) => void
   disabled: boolean
 }) {
@@ -210,7 +283,7 @@ function Exchange({
         {exchange.answer ? (
           <AnswerText exchange={exchange} />
         ) : exchange.phase === 'streaming' ? (
-          <p className="text-muted-foreground">Thinking through the lecture material…</p>
+          <p className="text-muted-foreground">Finding the best source…</p>
         ) : null}
 
         {exchange.phase === 'cancelled' && (
@@ -224,6 +297,12 @@ function Exchange({
         )}
         {exchange.phase === 'failed' && (
           <StateNote title="Response interrupted" detail="Please try asking again." />
+        )}
+
+        {exchange.phase === 'completed' && exchange.general && (
+          <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+            General answer, not from your lecturer’s material. Check it against the lecture.
+          </p>
         )}
 
         {exchange.citations.length > 0 && (
@@ -250,7 +329,12 @@ function Exchange({
                       {citation.number && <span className="mr-1.5 text-muted-foreground">[{citation.number}]</span>}
                       {citation.material_title} · {location}
                     </p>
-                    {citation.source_note_id && <a className="text-xs underline" href={`#discussion-${citation.source_note_id}`}>Read full discussion note</a>}
+                    {discussion && citation.source_note_id && <a className="text-xs underline" href={`#discussion-${citation.source_note_id}`}>Read full discussion note</a>}
+                    {citation.source_session_id && (
+                      <Link className="text-xs underline" to={`/student/reviews/${citation.source_session_id}`}>
+                        Open lesson review
+                      </Link>
+                    )}
                     {citation.excerpt && (
                       <p className="mt-1 text-xs leading-5 text-muted-foreground">{citation.excerpt}</p>
                     )}

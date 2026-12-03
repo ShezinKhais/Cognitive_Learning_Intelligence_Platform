@@ -11,6 +11,7 @@ export type ChatPhase =
 
 export interface ChatCitation {
   source_note_id?: string
+  source_session_id?: string
   id: string
   /** The [n] the answer cites it by. Older servers leave it out. */
   number?: number
@@ -30,6 +31,9 @@ export interface ChatExchange {
   citations: ChatCitation[]
   followUps: string[]
   explanation: string | null
+  /** Set when the server says the answer is general background, not drawn
+   * from the lecturer's material. Older servers never set it. */
+  general?: boolean
 }
 
 export interface ChatState {
@@ -42,16 +46,18 @@ export interface ChatState {
 
 export type ChatStreamEvent =
   | { type: 'accepted'; request_id: string }
-  | { type: 'delta'; request_id: string; text: string }
+  | { type: 'delta'; request_id: string; text: string; grounded?: false }
   | { type: 'citation'; request_id: string; citation: ChatCitation }
   | { type: 'follow_up'; request_id: string; prompt: string }
   | { type: 'unsupported'; request_id: string; reason: string }
   | { type: 'empty_retrieval'; request_id: string }
-  | { type: 'completed'; request_id: string }
+  | { type: 'completed'; request_id: string; history_saved?: false }
   | { type: 'cancelled'; request_id: string }
   | { type: 'error'; request_id: string | null; detail: string }
 
 export type ChatAction =
+  | { type: 'history-loaded'; exchanges: ChatExchange[] }
+  | { type: 'history-reset' }
   | { type: 'draft-changed'; value: string }
   | { type: 'submit-started'; id: string; question: string }
   | { type: 'stream-event'; event: ChatStreamEvent }

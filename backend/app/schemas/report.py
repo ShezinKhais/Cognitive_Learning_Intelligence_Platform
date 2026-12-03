@@ -12,6 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.schemas.camera import CameraSummaryOut
 from app.schemas.session import AlertOut, SessionStatus, TopicDifficultyOut
 
 
@@ -49,6 +50,9 @@ class SessionReport(BaseModel):
     participation: ReportParticipation
     topics: list[TopicDifficultyOut] = Field(description="Hardest first, as /topics serves them.")
     alerts: list[AlertOut] = Field(description="Oldest first, as /alerts serves them.")
+    camera: CameraSummaryOut | None = Field(
+        default=None, description="Class camera totals, as /camera serves them."
+    )
 
 
 class ReportJobOut(BaseModel):

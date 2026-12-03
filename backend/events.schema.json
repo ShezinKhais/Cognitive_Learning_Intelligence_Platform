@@ -2,6 +2,25 @@
   "client_events": {
     "answer.submit": {
       "properties": {
+        "answer_order": {
+          "anyOf": [
+            {
+              "items": {
+                "exclusiveMaximum": 8,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "maxItems": 8,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer Order"
+        },
         "client_elapsed_ms": {
           "description": "Time from delivery to submit, measured on the client.",
           "minimum": 0,
@@ -101,6 +120,19 @@
         "token"
       ],
       "title": "AuthPayload",
+      "type": "object"
+    },
+    "panel.visibility": {
+      "properties": {
+        "visible": {
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visible"
+      ],
+      "title": "PanelVisibilityPayload",
       "type": "object"
     },
     "ping": null,
@@ -208,7 +240,8 @@
             "answer.submit",
             "prompt.ack",
             "signal.attention",
-            "room.confirm"
+            "room.confirm",
+            "panel.visibility"
           ],
           "title": "ClientEventType",
           "type": "string"
@@ -247,6 +280,7 @@
             "material.progress",
             "room.status",
             "room.assigned",
+            "session.ending",
             "error"
           ],
           "title": "ServerEventType",
@@ -672,11 +706,63 @@
       "type": "object"
     },
     "question.delivered": {
+      "$defs": {
+        "PublicInteraction": {
+          "properties": {
+            "choices": {
+              "items": {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 2,
+              "title": "Choices",
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "matching",
+                "ordering"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "labels": {
+              "items": {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Labels",
+              "type": "array"
+            }
+          },
+          "required": [
+            "choices",
+            "kind"
+          ],
+          "title": "PublicInteraction",
+          "type": "object"
+        }
+      },
       "properties": {
         "closes_at": {
           "format": "date-time",
           "title": "Closes At",
           "type": "string"
+        },
+        "interaction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicInteraction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "options": {
           "anyOf": [
@@ -691,7 +777,7 @@
             }
           ],
           "default": null,
-          "description": "Null for free-text questions.",
+          "description": "Multiple-choice options.",
           "title": "Options"
         },
         "prompt": {
@@ -872,6 +958,42 @@
         "silence_seconds"
       ],
       "title": "RoomStatusPayload",
+      "type": "object"
+    },
+    "session.ending": {
+      "description": "Sent to staff only. The linked Teams call has emptied, or its lecturer\nhas left it, and the class will end on its own at ends_at unless the\nlecturer keeps it running. ends_at null means the wait is over without an\nend: someone rejoined, or the lecturer chose to keep the class running.",
+      "properties": {
+        "ends_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ends At"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "everyone_left",
+                "lecturer_left"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "title": "SessionEndingPayload",
       "type": "object"
     },
     "session.state": {

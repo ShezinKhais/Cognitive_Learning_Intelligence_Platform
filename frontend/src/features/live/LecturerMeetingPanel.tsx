@@ -1,19 +1,24 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { BellRing, ExternalLink, Pause, Play, Square, X } from 'lucide-react'
+import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent } from 'react'
+import { ArrowLeft, ExternalLink, Pause, Play, Settings2, Square } from 'lucide-react'
 
 import { ApiError } from '../../api'
 import { buttonStyles } from '../../components/ui/button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
-import { Tag } from '../../components/ui/primitives'
+import { Panel, Tag } from '../../components/ui/primitives'
 import { useDocumentTitle } from '../../components/ui/useDocumentTitle'
-import { lecturerLiveSessionPath } from '../../teams/lecturerMeeting'
+import { panelLinks } from '../../teams/lecturerMeeting'
+import { Link } from 'react-router'
+import { openInTeamsDialog } from '../../teams/teamsClient'
 import { statusLabel, statusTone } from '../sessions/format'
-import { getSession, listAllResponses, type SessionSummary } from '../sessions/sessionsApi'
+import { getBreakdown, getSession, listAllResponses, type QuestionBreakdown, type SessionSummary } from '../sessions/sessionsApi'
+import { averageStudentAccuracy, type PerformanceAverage } from './lecturerPerformance'
 import AiControlsPanel from './AiControlsPanel'
 import LessonQuestionPlan from './LessonQuestionPlan'
 import ManualQuestionTrigger from './ManualQuestionTrigger'
+import RoomsPanel from './RoomsPanel'
 import TeamsUpdatesSection from './TeamsUpdatesSection'
+import LiveTranscriptionControls from '../discussion/LiveTranscriptionControls'
+import ShareToStageButton from './ShareToStageButton'
 import { initialLifecycle, lifecycleReducer } from './panelLifecycle'
 import {
   getSessionReadiness,
@@ -47,15 +52,24 @@ function secondsUntilClose(question: LiveQuestion | null): number {
  * class controls, who is here and who has answered, and the latest alerts.
  * Everything else stays on the full dashboard, which it links to.
  *
- * A new alert pops up at the top of the panel and stays until the lecturer
- * dismisses or acknowledges it, since a toast that fades while they are
- * presenting is easy to miss.
+ * The lecturer opens notification details when they are ready.
  */
 export default function LecturerMeetingPanel({ sessionId }: { sessionId: string }) {
-  const { connectionStatus, sessionState, activeQuestion, closedQuestion, alerts, sessionNotice, acknowledgeAlert } =
+  const { connectionStatus, sessionState, activeQuestion, closedQuestion, alerts, rooms, sessionNotice, acknowledgeAlert } =
     useLiveSession(sessionId)
 
+  const [showTools, setShowTools] = useState(false)
+  const toolsTrigger = useRef<HTMLButtonElement>(null)
+  const toolsHeading = useRef<HTMLHeadingElement>(null)
+  const movedView = useRef(false)
+  useEffect(() => {
+    if (!movedView.current) return
+    const destination = showTools ? toolsHeading.current : toolsTrigger.current
+    destination?.focus()
+  }, [showTools])
+
   const [lessonPlanPending, setLessonPlanPending] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
   const [details, setDetails] = useState<SessionSummary | null>(null)
   const [readiness, setReadiness] = useState<SessionReadiness | null>(null)
   const [readinessFailed, setReadinessFailed] = useState(false)
@@ -65,6 +79,11 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
   const [confirmingEnd, setConfirmingEnd] = useState(false)
   const [secondsRemaining, setSecondsRemaining] = useState(0)
   const [answered, setAnswered] = useState<number | null>(null)
+  const [performance, setPerformance] = useState<PerformanceAverage | null>(null)
+  const [performanceFailed, setPerformanceFailed] = useState(false)
+  const [performanceLoaded, setPerformanceLoaded] = useState(false)
+  const [performanceRetry, setPerformanceRetry] = useState(0)
+  const [lastCheckpoint, setLastCheckpoint] = useState<QuestionBreakdown | null>(null)
   const [acknowledging, setAcknowledging] = useState<string | null>(null)
 
   useDocumentTitle(details ? `Live, ${details.title}` : 'Live session')
@@ -123,25 +142,60 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
     return () => window.clearInterval(timer)
   }, [activeQuestion])
 
-  // Answers to the open question, re-read every few seconds as they arrive.
-  // Once it closes, the close event carries the final count.
-  const openQuestionId = activeQuestion?.question_id ?? null
   useEffect(() => {
     setAnswered(null)
-    if (!openQuestionId) return
-    let cancelled = false
-    const load = () =>
-      listAllResponses(sessionId).then(
-        (found) => !cancelled && setAnswered(found.filter((r) => r.question_id === openQuestionId).length),
-        () => undefined,
-      )
-    void load()
-    const timer = window.setInterval(load, 4000)
-    return () => {
-      cancelled = true
-      window.clearInterval(timer)
+    setPerformance(null)
+    setPerformanceFailed(false)
+    setPerformanceLoaded(false)
+  }, [sessionId])
+
+  // Reuse the lecturer-authorized response list for both the open-question
+  // count and average marked checkpoint accuracy. No chatbot data is used.
+  const openQuestionId = activeQuestion?.question_id ?? null
+  useEffect(() => {
+    const request = new AbortController()
+    let loading = false
+    // Keep the previous average visible while a new question loads.
+    // Only clear the question-specific response count.
+    setAnswered(null)
+
+    if (status !== 'active' && status !== 'ended') return
+
+    const load = async () => {
+      if (loading || request.signal.aborted) return
+      loading = true
+      try {
+        const responses = await listAllResponses(sessionId, request.signal)
+        if (request.signal.aborted) return
+        setPerformance(averageStudentAccuracy(responses))
+        setPerformanceFailed(false)
+        setPerformanceLoaded(true)
+        setAnswered(openQuestionId
+          ? responses.filter((response) => response.question_id === openQuestionId).length
+          : null)
+      } catch {
+        if (!request.signal.aborted) {
+          setPerformanceFailed(true)
+          setPerformanceLoaded(true)
+        }
+      } finally {
+        loading = false
+      }
     }
-  }, [sessionId, openQuestionId])
+
+    void load()
+
+    // A finished class needs one final snapshot, not ongoing polling.
+    // While teaching, poll only when a checkpoint is open.
+    const timer = status === 'active' && openQuestionId
+      ? window.setInterval(() => void load(), 4000)
+      : null
+
+    return () => {
+      request.abort()
+      if (timer !== null) window.clearInterval(timer)
+    }
+  }, [sessionId, openQuestionId, status, performanceRetry])
 
   async function act(action: SessionLifecycleAction) {
     setActionError(null)
@@ -169,19 +223,27 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
     }
   }
 
-  // The newest alert the lecturer has not dismissed yet.
-  const dismissed = useRef(new Set<string>())
-  const [, setDismissals] = useState(0)
-  const popup = alerts.find((alert) => !dismissed.current.has(alert.alert_id)) ?? null
-  function dismiss(alertId: string) {
-    dismissed.current.add(alertId)
-    setDismissals((count) => count + 1)
-  }
+  useEffect(() => {
+    if (status !== 'active' && status !== 'ended') return
+    let current = true
+    const refresh = () => {
+      void getBreakdown(sessionId).then(
+        result => {
+          if (current) setLastCheckpoint(result.questions.filter(item =>
+            item.question_id !== openQuestionId,
+          ).at(-1) ?? null)
+        },
+        () => undefined,
+      )
+    }
+    refresh()
+    const timer = window.setTimeout(refresh, 4000)
+    return () => { current = false; window.clearTimeout(timer) }
+  }, [sessionId, status, openQuestionId, closedQuestion?.question_id])
 
   const busy = working !== null
   const live = status === 'active'
   const present = status === 'ended' || status === 'cancelled' ? 0 : (sessionState?.participant_count ?? null)
-  const dashboard = lecturerLiveSessionPath(sessionId)
 
   return (
     <main className="min-h-screen bg-background px-3 py-4">
@@ -196,43 +258,25 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
           )}
         </header>
 
+        {!showTools && (
+          <button ref={toolsTrigger} type="button" className={buttonStyles({ intent: 'secondary', className: 'w-full' })}
+            onClick={() => { movedView.current = true; setShowTools(true) }}>
+            <Settings2 size={16} aria-hidden />
+            Class tools
+          </button>
+        )}
+        <div className="space-y-4" hidden={showTools}>
         {connectionStatus !== 'connected' && status !== 'ended' && status !== 'cancelled' && (
           <p role="status" className="text-sm text-muted-foreground">
             {connectionStatus === 'connecting' ? 'Connecting…' : 'Reconnecting… the counts may be behind.'}
           </p>
         )}
 
-        <AnimatePresence initial={false}>
-          {popup && (
-            <motion.div
-              key={popup.alert_id}
-              role="alert"
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8, transition: { duration: 0.15 } }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="rounded-lg border border-warning/50 bg-warning/10 p-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <BellRing size={17} aria-hidden className="mt-0.5 shrink-0 text-warning" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-muted-foreground">{ALERT_KIND[popup.kind]}</p>
-                  <p className="mt-0.5 text-sm font-semibold">{popup.message}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => dismiss(popup.alert_id)}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <X size={15} aria-hidden />
-                  <span className="sr-only">Dismiss</span>
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {transcribing && <p role="status" className="text-sm font-medium">Lecturer microphone transcription is on.</p>}
+        {(live || status === 'ended') && <TeamsUpdatesSection sessionId={sessionId} />}
 
-        <section aria-label="Class" className="rounded-lg border border-border bg-card p-3">
+        <section aria-labelledby="live-class-overview" className="rounded-lg border border-border bg-card p-3">
+          <h2 id="live-class-overview" className="mb-2 font-bold">Live class overview</h2>
           <dl className="grid grid-cols-2 gap-3">
             <div>
               <dt className="text-xs text-muted-foreground">Present</dt>
@@ -257,6 +301,57 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
             </div>
           </dl>
 
+          {(status === 'active' || status === 'ended') && (
+            <div className="mt-3 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">Average checkpoint accuracy</p>
+              {performanceFailed ? (
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                  <p role="status" className="text-muted-foreground">
+                    Results are temporarily unavailable.
+                  </p>
+                  <button
+                    type="button"
+                    className="font-medium text-info underline"
+                    onClick={() => {
+                      setPerformanceFailed(false)
+                      setPerformanceLoaded(false)
+                      setPerformanceRetry((value) => value + 1)
+                    }}
+                  >
+                    Retry results
+                  </button>
+                </div>
+              ) : !performanceLoaded ? (
+                <p role="status" className="mt-1 text-sm text-muted-foreground">
+                  Loading results…
+                </p>
+              ) : performance === null ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  No marked checkpoint answers yet.
+                </p>
+              ) : (
+                <p className="mt-1">
+                  <span className="text-xl font-bold tabular-nums">
+                    {Math.round(performance.average)}%
+                  </span>
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {performance.students} {performance.students === 1 ? 'student' : 'students'} with marked answers
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
+          {lastCheckpoint && lastCheckpoint.question_id !== openQuestionId && (
+            <div className="mt-3 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">Latest closed checkpoint</p>
+              <p className="mt-1 line-clamp-2 text-sm font-medium">{lastCheckpoint.prompt}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {lastCheckpoint.answers} responses · {lastCheckpoint.correct} of {lastCheckpoint.marked} marked correct
+              </p>
+            </div>
+          )}
+
           {activeQuestion && (
             <p className="mt-3 text-sm" aria-live="polite">
               <span className="font-semibold">Question open,</span>{' '}
@@ -279,6 +374,11 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
             </p>
           )}
 
+          {status === 'active' && (
+            <Link className="inline-block text-sm font-semibold underline" to="/lecturer/materials" target="_blank" rel="noopener" onClick={(event) => openInTeams(event, "Materials")}>
+              Create, generate or review upcoming questions
+            </Link>
+          )}
           {status === 'prepared' && <LessonQuestionPlan key={sessionId} sessionId={sessionId} onSaved={() => void checkReadiness()} onPendingChange={setLessonPlanPending} />}
 
           {actionError && (
@@ -323,17 +423,29 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
             <ManualQuestionTrigger
               sessionId={sessionId}
               enabled={connectionStatus === 'connected' && !paused && activeQuestion === null}
+              allowQueue
+              activeQuestionId={activeQuestion?.question_id}
             />
           )}
 
           {(status === 'ended' || status === 'cancelled') && (
-            <p className="mt-3 text-sm text-muted-foreground">This session is no longer running.</p>
+            <>
+              <p className="mt-3 text-sm text-muted-foreground">This session is no longer running.</p>
+              {status === 'ended' && (
+                <a
+                  href={`/lecturer/sessions/${encodeURIComponent(sessionId)}/results`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => openInTeams(event, 'Results')}
+                  className={buttonStyles({ className: 'mt-3 w-full' })}
+                >
+                  See the results
+                  <ExternalLink size={14} aria-hidden />
+                </a>
+              )}
+            </>
           )}
         </section>
-
-        {(live || status === 'prepared') && (
-          <AiControlsPanel sessionId={sessionId} courseCode={details?.course_code} compact />
-        )}
 
         <section aria-labelledby="panel-alerts" className="rounded-lg border border-border bg-card p-3">
           <h2 id="panel-alerts" className="font-bold">
@@ -351,7 +463,6 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
                   busy={acknowledging !== null}
                   acknowledging={acknowledging === alert.alert_id}
                   onAcknowledge={() => {
-                    dismiss(alert.alert_id)
                     void acknowledge(alert.alert_id)
                   }}
                 />
@@ -365,17 +476,48 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
           )}
         </section>
 
-        {(live || status === 'prepared') && <TeamsUpdatesSection sessionId={sessionId} />}
+        </div>
 
-        <a
-          href={dashboard}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonStyles({ intent: 'secondary', className: 'w-full' })}
-        >
-          Open the full dashboard
-          <ExternalLink size={14} aria-hidden />
-        </a>
+        <section className="space-y-4" aria-labelledby="teams-class-tools" hidden={!showTools}>
+          <button type="button" className={buttonStyles({ intent: 'quiet' })}
+            onClick={() => { movedView.current = true; setShowTools(false) }}>
+            <ArrowLeft size={16} aria-hidden />
+            Back to live class
+          </button>
+          <h2 id="teams-class-tools" ref={toolsHeading} tabIndex={-1} className="text-lg font-bold">Class tools</h2>
+          {(live || status === 'prepared') && (
+            <AiControlsPanel sessionId={sessionId} courseCode={details?.course_code} compact />
+          )}
+          {(live || status === 'prepared') && <LiveTranscriptionControls sessionId={sessionId} onRunningChange={setTranscribing} />}
+          {live && <ShareToStageButton sessionId={sessionId} />}
+          {live && (rooms.length > 0
+            ? <RoomsPanel rooms={rooms} />
+            : <Panel title="Breakout rooms">
+                <p className="text-sm text-muted-foreground">Room activity appears when students join their assigned rooms.</p>
+              </Panel>)}
+          <nav aria-labelledby="panel-workspace" className="rounded-lg border border-border bg-card p-3">
+            <h3 id="panel-workspace" className="font-bold">
+              Your workspace
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">Opens over the meeting, so you stay in the call.</p>
+            <ul className="mt-2 grid gap-1.5">
+              {panelLinks(sessionId, status).map((link) => (
+                <li key={link.path}>
+                  <a
+                    href={link.path}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => openInTeams(event, link.label)}
+                    className={buttonStyles({ intent: 'secondary', className: 'w-full justify-between' })}
+                  >
+                    {link.label}
+                    <ExternalLink size={14} aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </section>
       </div>
 
       <ConfirmDialog
@@ -397,6 +539,14 @@ export default function LecturerMeetingPanel({ sessionId }: { sessionId: string 
       </ConfirmDialog>
     </main>
   )
+}
+
+/** In Teams, open a workspace link in a dialog over the meeting instead of a
+ * browser, which would take the lecturer out of the call and usually ask
+ * them to sign in again; elsewhere, let the link open its new tab. */
+function openInTeams(event: MouseEvent<HTMLAnchorElement>, title: string) {
+  const url = new URL(event.currentTarget.getAttribute('href') ?? '/', window.location.origin).toString()
+  if (openInTeamsDialog(url, title)) event.preventDefault()
 }
 
 function AlertRow({

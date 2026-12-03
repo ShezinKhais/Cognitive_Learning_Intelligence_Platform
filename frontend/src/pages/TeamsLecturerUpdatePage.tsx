@@ -7,14 +7,7 @@ import { MuteButton, UpdateList } from '../features/live/TeamsUpdatesSection'
 import { useTeamsUpdates } from '../features/live/useTeamsUpdates'
 import { reachNotice } from '../teams/lecturerUpdates'
 
-/**
- * The small pop-up C.L.I.P opens for a lecturer in a Teams meeting when
- * something happens in their class: the latest update, the ones before it,
- * and the switch that mutes the pop-ups for the rest of the class. It shows
- * counts and course content only, since it may be on a shared screen.
- *
- * The session comes from ?sessionId=; the backend checks the caller runs it.
- */
+/** The lecturer opens the private update details from an Activity entry or the side panel. */
 export default function TeamsLecturerUpdatePage() {
   const sessionId = new URLSearchParams(window.location.search).get('sessionId') ?? ''
   useDocumentTitle('Class update')
@@ -71,7 +64,7 @@ function Updates({ sessionId }: { sessionId: string }) {
             </Link>
           </div>
           {updates.muted && (
-            <p className="text-xs text-muted-foreground">Pop-ups are muted for the rest of this class.</p>
+            <p className="text-xs text-muted-foreground">Teams notifications are muted for the rest of this class.</p>
           )}
         </>
       )}

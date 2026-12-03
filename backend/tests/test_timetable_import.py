@@ -15,7 +15,6 @@ from app.core.errors import ValidationError
 from app.services import timetable_import
 from app.services.timetable_import import (
     detect_timetable_conflicts,
-    match_names,
     parse_roster,
     parse_timetable,
 )
@@ -391,33 +390,6 @@ def test_no_conflict_across_different_days():
     )
     rows, _ = parse_timetable("timetable.csv", raw)
     assert detect_timetable_conflicts(rows) == []
-
-
-# --- match_names -----------------------------------------------------------
-
-
-def test_match_names_exact_match():
-    unmatched, matched = match_names(["Dr. Orumchian"], ["Dr. Orumchian"])
-    assert unmatched == []
-    assert matched == {"Dr. Orumchian": "Dr. Orumchian"}
-
-
-def test_match_names_near_match_typo():
-    unmatched, matched = match_names(["Dr Orumchian"], ["Dr. Orumchian"])
-    assert unmatched == []
-    assert matched["Dr Orumchian"] == "Dr. Orumchian"
-
-
-def test_match_names_no_known_list_means_all_unmatched():
-    unmatched, matched = match_names(["Dr. Orumchian", "Dr. Orumchian"], [])
-    assert unmatched == ["Dr. Orumchian"]  # de-duplicated
-    assert matched == {}
-
-
-def test_match_names_below_threshold_is_unmatched():
-    unmatched, matched = match_names(["Totally Different Name"], ["Dr. Orumchian"])
-    assert unmatched == ["Totally Different Name"]
-    assert matched == {}
 
 
 def test_cp1252_csv_parses():

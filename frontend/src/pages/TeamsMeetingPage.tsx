@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
+import { panelSession, shouldWatchMeeting } from '../features/student/meetingSession'
 import { useStudentApp } from '../features/student/StudentAppContext'
 import type { StudentSession } from '../features/student/types'
 import { useTeams } from '../teams/TeamsProvider'
@@ -9,27 +10,45 @@ import { LiveSessionPanel } from './StudentLiveSessionPage'
 // meeting to a session. Also checked when the panel regains focus.
 const LINK_RECHECK_MS = 10_000
 
+// Where Teams shows C.L.I.P in a meeting: the side panel, a notification's
+// dialog ('task'), and the meeting stage a lecturer shared it to ('content').
+const MEETING_FRAMES = ['sidePanel', 'task', 'content']
+
 export default function TeamsMeetingPage() {
   const teams = useTeams()
   const { sessions, refreshSessions } = useStudentApp()
   const requestedSessionId = new URLSearchParams(window.location.search).get('sessionId')
   const meetingId = teams.context?.meetingId ?? null
   const [recheckFailed, setRecheckFailed] = useState(false)
+  // Sessions the live socket reported finished while this panel showed them.
+  const [endedLive, setEndedLive] = useState<ReadonlySet<string>>(() => new Set())
 
-  const session = sessions.find(
-    (candidate) =>
-      (
-        requestedSessionId &&
-        candidate.id === requestedSessionId
-      ) || (
-        meetingId &&
-        candidate.teams_meeting_id === meetingId
-      ),
-  ) ?? breakoutFallback(sessions, meetingId)
+  const session =
+    panelSession(sessions, requestedSessionId, meetingId) ??
+    breakoutFallback(sessions, meetingId)
 
-  // The lecturer may link the session after this panel opened. Until a
-  // session appears, keep asking, so nobody has to close and reopen it.
-  const waiting = teams.status === 'ready' && Boolean(meetingId) && !session
+  /*
+   * The lecturer may link the session after this panel opened. Until a
+   * session appears, keep asking, so nobody has to close and reopen it.
+   *
+   * Keep asking once the class has finished too. The lecturer starts the next
+   * one in the same meeting and link_meeting moves the meeting's link, but
+   * this panel matched a session once and nothing refreshes the list again:
+   * the finished session still carries this teams_meeting_id locally, so it
+   * goes on matching and the student sits on a class that is over.
+   *
+   * A panel that opened on a running class only learns it ended from the
+   * live socket, inside LiveSessionPanel; the cached list still says active.
+   * So the panel reports it here, and the list is refreshed at once.
+   */
+  const waiting = shouldWatchMeeting(teams.status === 'ready', meetingId, session, endedLive)
+  const finishedLive = useCallback(
+    (id: string) => {
+      setEndedLive((current) => (current.has(id) ? current : new Set(current).add(id)))
+      refreshSessions().catch(() => setRecheckFailed(true))
+    },
+    [refreshSessions],
+  )
   useEffect(() => {
     if (!waiting) {
       return
@@ -73,11 +92,11 @@ export default function TeamsMeetingPage() {
     )
   }
 
-  if (teams.context && !['sidePanel', 'task'].includes(teams.context.frameContext)) {
+  if (teams.context && !MEETING_FRAMES.includes(teams.context.frameContext)) {
     return (
       <PanelStatus
         title="Open the in-meeting panel"
-        message="Open C.L.I.P from the meeting side panel or a checkpoint notification."
+        message="Open C.L.I.P from the meeting side panel, the meeting stage or a checkpoint notification."
       />
     )
   }
@@ -105,12 +124,22 @@ export default function TeamsMeetingPage() {
     )
   }
 
+  const frame = teams.context?.frameContext
   // The checkpoint pop-up over the meeting shows only the question, so the
-  // student answers and is back to the lecture in one step.
-  const inDialog =
-    teams.context?.frameContext === 'task' ||
-    new URLSearchParams(window.location.search).get('view') === 'dialog'
-  return <LiveSessionPanel session={session} compact dialog={inDialog} />
+  // student answers and is back to the lecture in one step. The side panel
+  // gets the slimmer layout that unfolds in from a paperclip; the stage shows
+  // the whole class, and the pop-up only the question.
+  const inDialog = frame === 'task' || new URLSearchParams(window.location.search).get('view') === 'dialog'
+  return (
+    <LiveSessionPanel
+      key={session.id}
+      session={session}
+      compact={frame !== 'content'}
+      dialog={inDialog}
+      clip={!inDialog && frame === 'sidePanel'}
+      onFinished={finishedLive}
+    />
+  )
 }
 
 /**

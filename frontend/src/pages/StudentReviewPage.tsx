@@ -1,4 +1,5 @@
 import { SocraticChatPanel } from '../features/chat/SocraticChatPanel'
+import { StudentChatHistoryManager } from '../features/chat/StudentChatHistoryManager'
 import DiscussionPanel from '../features/discussion/DiscussionPanel'
 import { useId, useState } from 'react'
 import { ChevronDown, FileText } from 'lucide-react'
@@ -11,7 +12,7 @@ import { ProblemState } from '../components/ui/ProblemState'
 import { problemArt } from '../components/ui/problem'
 import SegmentedTabs from '../components/ui/SegmentedTabs'
 import { formatRelative, sinceVerb } from '../features/format/relativeTime'
-import { comprehensionText, comprehensionTone, needsReview, reviewError } from '../features/review/reviewDisplay'
+import { comprehensionText, comprehensionTone, needsReview } from '../features/review/reviewDisplay'
 import type { MissedQuestion, ReviewAnswer, ReviewPage, ReviewSession, ReviewSources, StudentReview } from '../features/review/reviewTypes'
 import { useReviewResource } from '../features/review/useReviewResource'
 
@@ -32,10 +33,14 @@ export function StudentReviewHistoryPage() {
         description="Go back over your own answers, with the slides each question came from."
       />
       <PageBody>
+        <section
+          aria-label="Your private chatbot history"
+          className="mb-6"
+        >
+          <StudentChatHistoryManager />
+        </section>
         {error ? (
-          // The list has no one session to be missing, so a 404 here means
-          // the route itself is not on this server.
-          <LoadError message={status === 404 ? reviewError(501) : error} status={status === 404 ? 501 : status} retry={retry} />
+          <LoadError message={error} status={status} retry={retry} />
         ) : !data ? (
           <SkeletonRows label="Loading your past sessions" />
         ) : data.items.length === 0 ? (
@@ -210,7 +215,7 @@ function Review({ sessionId }: { sessionId: string }) {
         {import.meta.env.VITE_SOCRATIC_CHAT_ENABLED === 'true' && (
           <section aria-label="Study the session material" className="mt-10">
             <p className="mb-3 text-sm text-muted-foreground">Ask for guided help with the session material. For what was said in class, use the discussion catch-up above.</p>
-            <SocraticChatPanel key={`material-${sessionId}`} sessionId={sessionId} />
+            <SocraticChatPanel key={`material-${sessionId}`} sessionId={sessionId} sessionReview />
           </section>
         )}
       </PageBody>

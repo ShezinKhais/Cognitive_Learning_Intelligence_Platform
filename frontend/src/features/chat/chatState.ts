@@ -25,7 +25,7 @@ export function historyFor(exchanges: readonly ChatExchange[]): { question: stri
 export function splitCitations(text: string): (string | number)[] {
   const parts: (string | number)[] = []
   let last = 0
-  for (const match of text.matchAll(/\[(\d{1,2})\]/g)) {
+  for (const match of text.matchAll(/\[(\d+)\]/g)) {
     const at = match.index ?? 0
     if (at > last) parts.push(text.slice(last, at))
     parts.push(Number(match[1]))
@@ -92,6 +92,7 @@ function applyStreamEvent(
           ...exchange,
           phase: 'streaming',
           answer: exchange.answer + event.text,
+          ...(event.grounded === false ? { general: true } : {}),
         }),
       )
     case 'citation':
@@ -158,6 +159,18 @@ export function chatReducer(
   action: ChatAction,
 ): ChatState {
   switch (action.type) {
+    case 'history-reset':
+      return initialChatState
+    case 'history-loaded': {
+      // The server returns history newest first. Keep current, potentially
+      // streaming exchanges intact, and deduplicate by request ID.
+      const existing = new Set(state.exchanges.map((exchange) => exchange.id))
+      const restored = action.exchanges.filter((exchange) => !existing.has(exchange.id))
+      return {
+        ...state,
+        exchanges: [...restored, ...state.exchanges],
+      }
+    }
     case 'draft-changed':
       return { ...state, draft: action.value }
     case 'follow-up-selected':

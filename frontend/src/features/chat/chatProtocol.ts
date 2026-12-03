@@ -45,6 +45,8 @@ function citation(value: unknown): ChatCitation | null {
     id,
     ...(typeof item.source_note_id === 'string' && /^[0-9a-f-]{36}$/i.test(item.source_note_id)
       ? { source_note_id: item.source_note_id } : {}),
+    ...(typeof item.source_session_id === 'string' && /^[0-9a-f-]{36}$/i.test(item.source_session_id)
+      ? { source_session_id: item.source_session_id } : {}),
     ...(number === undefined ? {} : { number }),
     material_title: materialTitle,
     source_page: sourcePage,
@@ -63,14 +65,19 @@ export function parseChatStreamEvent(value: unknown): ChatStreamEvent | null {
   if (!type || requestId === null && type !== 'error') return null
 
   switch (type) {
-    case 'accepted':
     case 'completed':
+      return requestId
+        ? { type, request_id: requestId, ...(item.history_saved === false ? { history_saved: false as const } : {}) }
+        : null
+    case 'accepted':
     case 'cancelled':
       return requestId ? { type, request_id: requestId } : null
     case 'delta': {
       const text = typeof item.text === 'string' ? item.text : null
+      // Only an explicit false marks a general answer; an older server sends
+      // nothing, and its answers are all from the material.
       return requestId && text !== null
-        ? { type, request_id: requestId, text }
+        ? { type, request_id: requestId, text, ...(item.grounded === false ? { grounded: false as const } : {}) }
         : null
     }
     case 'citation': {

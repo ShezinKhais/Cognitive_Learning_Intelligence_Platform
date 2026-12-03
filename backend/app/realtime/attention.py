@@ -90,6 +90,7 @@ class _Student:
     unanswered: int = 0
     # Questions in a row the student was shown and did not answer.
     missed: int = 0
+    last_checkpoint_missed: bool = False
     waiting: Prompt | None = None
     # Engagement evidence for the whole session, fed to Cyber 1's scoring.
     shown: int = 0
@@ -263,6 +264,10 @@ class Attention:
         student.score = ScoredStudent(user_id, student.engagement(now, accommodated), now)
         return student.score
 
+    def missed_last_checkpoint(self, user_id: UUID) -> bool:
+        student = self._students.get(user_id)
+        return student is not None and student.last_checkpoint_missed
+
     def refocus_due(self, user_id: UUID, now: datetime, cooldown: timedelta) -> bool:
         """Whether long enough has passed since the signals last prompted
         this student. A student still looking away is not prompted every few
@@ -316,6 +321,7 @@ class Attention:
         for user_id in shown | answered:
             student = self._student(user_id)
             student.shown += 1
+            student.last_checkpoint_missed = user_id not in answered
             if user_id in answered:
                 student.answered += 1
                 if user_id in timing:

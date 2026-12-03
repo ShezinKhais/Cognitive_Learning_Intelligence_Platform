@@ -413,3 +413,15 @@ faces, and the report says the bar was not met.
 under the agreed bar for **every** participant and condition, and Cyber 1 has
 signed off fairness across skin tones, lighting and cameras. Add a spoof check
 to Cyber 2's device checklist (#160) at the same time.
+
+## How a lecturer sees that the camera worked
+
+During class, each student's browser sends camera numbers (face found, looking at the screen) every few seconds. It never sends pictures. They feed the live engagement score as an optional extra at half the weight of participation (`app/services/engagement.py`). Comprehension never uses them. Each minute is also stored as one row per student in `attention_signal_summary`.
+
+After the session, `app/services/camera_summary.py` turns those rows into class totals: students who shared a camera out of those who joined, minutes of camera data, the share of camera time a face was found, the share spent looking at the screen, and a verdict:
+
+- **Camera worked**: cameras usually found a face.
+- **Faces rarely found**: the class face-found share was below 50% (`FACE_RELIABLE_RATE`), which points to lighting or camera placement.
+- **No camera data**: nobody shared a camera, or engagement monitoring was off.
+
+The lecturer sees these on the session's **Results** page (`GET /sessions/{id}/camera`) and in the **Session report** and its PDF. No student is named. A minute in which fewer than 3 students shared a camera is left out of the minute-by-minute line, so one person cannot be picked out. A student with the camera off counts as "did not share", never as 0%. `tests/test_camera_summary.py` covers these rules.

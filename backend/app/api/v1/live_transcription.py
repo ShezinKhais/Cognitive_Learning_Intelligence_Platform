@@ -12,6 +12,7 @@ from app.api.deps import AppSettings, CurrentUser, DbSession, require_consents, 
 from app.core.audit import audit_action
 from app.core.errors import ConflictError, RateLimitedError, ValidationError
 from app.models.discussion_note import DiscussionNote
+from app.repositories.session_repository import SessionRepository
 from app.schemas.discussion import (
     DiscussionNoteOut,
     LiveCaptureStart,
@@ -19,7 +20,7 @@ from app.schemas.discussion import (
     LiveChunkOut,
 )
 from app.schemas.identity import ConsentType, Role
-from app.services import discussion, local_speech
+from app.services import discussion, local_speech, session_lifecycle
 from app.services import live_transcription as live
 
 router = APIRouter(
@@ -40,7 +41,9 @@ async def owned_session(session_id: UUID, principal: CurrentUser, db: DbSession)
 async def status(
     session_id: UUID, principal: CurrentUser, db: DbSession, settings: AppSettings
 ) -> LiveCaptureStatus:
-    row = await owned_session(session_id, principal, db)
+    row = await session_lifecycle.owned_session(
+        SessionRepository(db), principal, session_id, for_update=False
+    )
     running = row.status == "active" and row.paused_at is None
     capture = live.captures.active(session_id)
     if capture and not running:

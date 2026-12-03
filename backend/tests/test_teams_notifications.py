@@ -5,6 +5,7 @@ import json
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import httpx
@@ -189,15 +190,14 @@ async def test_send_targets_only_mapped_students_and_batches_fifty(monkeypatch, 
     assert "partially delivered" in caplog.text
 
 
-async def test_an_alert_pops_up_for_the_lecturer_alone(monkeypatch) -> None:
-    session_id = uuid4()
-    link = SimpleNamespace(meeting_id="meeting-1")
+async def test_alert_creates_one_activity_entry_for_the_lecturer(monkeypatch) -> None:
+    session_id, lecturer_id = uuid4(), uuid4()
+    settings = configured()
     reference = SimpleNamespace(
-        service_url="https://smba.trafficmanager.net/emea/",
-        conversation_id="chat-1",
-        tenant_id="tenant",
+        conversation_id="19:meeting_test@thread.v2;messageid=123",
+        tenant_id=settings.tenant_id,
     )
-    mapping = SimpleNamespace(teams_user_id="aad-lecturer")
+    mapping = SimpleNamespace(teams_user_id=str(lecturer_id))
 
     class Db:
         async def __aenter__(self):
@@ -207,26 +207,17 @@ async def test_an_alert_pops_up_for_the_lecturer_alone(monkeypatch) -> None:
             pass
 
         async def execute(self, statement):
-            return SimpleNamespace(first=lambda: (link, reference, mapping))
+            return SimpleNamespace(first=lambda: (reference, mapping))
 
     monkeypatch.setattr(module, "get_session_factory", lambda: Db)
+    monkeypatch.setattr(
+        module.transcript_minutes, "graph_token", AsyncMock(return_value="graph-token")
+    )
     requests = []
 
     def handler(request):
         requests.append(request)
-        if request.url.host == "login.microsoftonline.com":
-            return httpx.Response(200, json={"access_token": "bot-token", "expires_in": 3600})
-        if request.method == "GET":
-            return httpx.Response(
-                200,
-                json={
-                    "members": [
-                        {"id": "29:lecturer", "aadObjectId": "aad-lecturer"},
-                        {"id": "29:student", "aadObjectId": "aad-student"},
-                    ]
-                },
-            )
-        return httpx.Response(202, json={})
+        return httpx.Response(204)
 
     client_type = httpx.AsyncClient
     monkeypatch.setattr(
@@ -234,17 +225,19 @@ async def test_an_alert_pops_up_for_the_lecturer_alone(monkeypatch) -> None:
         "AsyncClient",
         lambda **kwargs: client_type(transport=httpx.MockTransport(handler), **kwargs),
     )
-    await TeamsNotifications().send_alert(AlertNotice(session_id, time.time() + 30), configured())
-    posts = [
-        r for r in requests if r.method == "POST" and r.url.host != "login.microsoftonline.com"
+    await TeamsNotifications().send_alert(AlertNotice(session_id, time.time() + 30), settings)
+    [request] = requests
+    assert request.url.host == "graph.microsoft.com"
+    assert request.url.path == "/v1.0/chats/19:meeting_test@thread.v2/sendActivityNotification"
+    assert request.headers["Authorization"] == "Bearer graph-token"
+    body = json.loads(request.content)
+    assert body["recipient"]["userId"] == str(lecturer_id)
+    assert body["activityType"] == "clipClassUpdate"
+    link = urlsplit(body["topic"]["webUrl"])
+    assert link.netloc == "teams.microsoft.com" and link.path == f"/l/task/{settings.teams_app_id}"
+    assert parse_qs(link.query)["url"] == [
+        f"https://clip.example/lecturer/teams/update?sessionId={session_id}"
     ]
-    # No message in the meeting chat, which every participant reads.
-    assert [r.url.path.rsplit("/", 1)[-1] for r in posts] == ["notification"]
-    body = json.loads(posts[0].content)
-    assert body["value"]["recipients"] == ["29:lecturer"]
-    popup = body["value"]["surfaces"][0]["content"]["value"]
-    # The update page, which lists the alert and lets the lecturer mute updates.
-    assert popup["url"] == f"https://clip.example/lecturer/teams/update?sessionId={session_id}"
 
 
 async def test_an_unlinked_lecturer_gets_no_alert_pop_up(monkeypatch) -> None:
@@ -633,7 +626,7 @@ async def test_lecturer_updates_are_kept_spaced_out_and_mutable(monkeypatch) -> 
     assert sender.recent_updates(session_id)[1][0].text == "Room 2 has been quiet for 3 minutes."
 
     sender.enqueue_class_ended(session_id)
-    assert sender.recent_updates(session_id) == (False, [])
+    assert sender.recent_updates(session_id)[0] is True
 
 
 async def test_an_update_is_dropped_when_another_pop_up_went_out_while_it_waited(
@@ -858,7 +851,7 @@ async def test_a_refused_pop_up_falls_back_to_the_answer_now_card(monkeypatch) -
     client_type = httpx.AsyncClient
     monkeypatch.setattr(module, "get_session_factory", lambda: Db)
     monkeypatch.setattr(module, "_meeting_members", members)
-    monkeypatch.setattr(module, "_targeted_popup", refused)
+    monkeypatch.setattr(module, "targeted_popup", refused)
     monkeypatch.setattr(TeamsNotifications, "access_token", token)
     monkeypatch.setattr(
         module.httpx,
@@ -913,7 +906,7 @@ async def test_a_last_call_pops_the_checkpoint_up_for_those_still_to_answer(monk
 
     monkeypatch.setattr(module, "get_session_factory", lambda: Db)
     monkeypatch.setattr(module, "_meeting_members", members)
-    monkeypatch.setattr(module, "_targeted_popup", popup)
+    monkeypatch.setattr(module, "targeted_popup", popup)
     monkeypatch.setattr(TeamsNotifications, "access_token", token)
 
     session_id = uuid4()
@@ -925,3 +918,20 @@ async def test_a_last_call_pops_the_checkpoint_up_for_those_still_to_answer(monk
     assert recipients == {"29:quiet"}
     assert kwargs["title"].startswith("Last call:")
     assert kwargs["url"].endswith("&view=dialog")
+
+
+def test_checkpoint_dialog_keeps_the_question_and_expiry_from_its_card() -> None:
+    settings = configured()
+    session_id, question_id = uuid4(), uuid4()
+    expires_at = time.time() + 60
+    target = module.checkpoint_panel_url(
+        settings.teams_app_base_url, session_id, question_id, expires_at
+    )
+    action = {"data": {"clip": "checkpoint", "target": target}}
+    assert checkpoint_dialog_for(action, settings)["task"]["value"]["url"] == target
+    action["data"]["target"] = module.checkpoint_panel_url(
+        settings.teams_app_base_url, session_id, question_id, time.time() - 1
+    )
+    assert checkpoint_dialog_for(action, settings)["task"]["value"]["url"] == module.panel_url(
+        settings.teams_app_base_url, session_id
+    )

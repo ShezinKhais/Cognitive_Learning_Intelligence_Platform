@@ -25,7 +25,7 @@ from app.api.deps import (
 )
 from app.auth.service import granted_consents
 from app.core.audit import audit_action
-from app.core.errors import NotFoundError
+from app.core.errors import ConflictError, NotFoundError
 from app.realtime.classroom import classroom
 from app.repositories.session_repository import SessionRepository
 from app.repositories.student_repository import StudentRepository
@@ -33,9 +33,15 @@ from app.repositories.topic_difficulty_repository import DatabaseTopicAnswers
 from app.schemas.ai_controls import AiControlsOut, AiControlsUpdate
 from app.schemas.attendance import SessionAttendanceOut
 from app.schemas.breakout import RoomPlanIn, RoomPlanOut
+from app.schemas.camera import CameraSummaryOut
 from app.schemas.common import Page
 from app.schemas.identity import ConsentType, Role
-from app.schemas.question_plan import LessonQuestionOut, QuestionPlanIn, QuestionPlanOut
+from app.schemas.question_plan import (
+    LessonQuestionOut,
+    QuestionPlanIn,
+    QuestionPlanOut,
+    QueuedQuestion,
+)
 from app.schemas.session import (
     AlertOut,
     DeliverableQuestionOut,
@@ -56,6 +62,7 @@ from app.services import (
     alert_store,
     attendance,
     breakout,
+    camera_summary,
     question_plan,
     session_breakdown,
     session_lifecycle,
@@ -297,6 +304,40 @@ async def deliver_question(
     return await session_lifecycle.deliver_question(db, principal, session_id, question_id)
 
 
+@router.get("/{session_id}/question-queue", response_model=QueuedQuestion, dependencies=_staff)
+async def get_queued_question(
+    session_id: UUID, principal: CurrentUser, db: DbSession
+) -> QueuedQuestion:
+    repo = SessionRepository(db)
+    row = await session_lifecycle.owned_session(repo, principal, session_id, for_update=False)
+    question_id = row.queued_question_id
+    if row.status != SessionStatus.ACTIVE.value or (
+        question_id is not None and not await repo.can_deliver(row, question_id)
+    ):
+        question_id = None
+    return QueuedQuestion(question_id=question_id)
+
+
+@router.put("/{session_id}/question-queue", response_model=QueuedQuestion, dependencies=_staff)
+@audit_action("CHECKPOINT_QUEUE_CHANGED")
+async def set_queued_question(
+    session_id: UUID,
+    payload: QueuedQuestion,
+    principal: CurrentUser,
+    settings: AppSettings,
+    db: DbSession,
+) -> QueuedQuestion:
+    repo = SessionRepository(db)
+    row = await session_lifecycle.owned_session(repo, principal, session_id)
+    if row.status != SessionStatus.ACTIVE.value:
+        raise ConflictError("Start the class before changing the next checkpoint.")
+    if payload.question_id is not None and not await repo.can_deliver(row, payload.question_id):
+        raise NotFoundError("That question is not staged for this session.")
+    row.queued_question_id = payload.question_id
+    await db.commit()
+    return payload
+
+
 @router.get("/{session_id}/responses", response_model=Page[ResponseOut])
 async def list_responses(
     session_id: UUID,
@@ -424,6 +465,17 @@ async def session_breakdown_view(
     answers, right answers and misses."""
     await require_analytics_access(db, principal, session_id)
     return await session_breakdown.build(db, session_id)
+
+
+@router.get("/{session_id}/camera", response_model=CameraSummaryOut, dependencies=_staff)
+async def session_camera_view(
+    session_id: UUID, principal: CurrentUser, db: DbSession
+) -> CameraSummaryOut:
+    """Whether the camera worked in this session, as class totals: how many
+    students shared one, how often it found a face, and how often students
+    were looking at the screen. No student is named."""
+    await require_analytics_access(db, principal, session_id)
+    return await camera_summary.build(db, session_id)
 
 
 @router.get(

@@ -1,3 +1,5 @@
+import { openInTeamsDialog } from '../../teams/teamsClient'
+import { solutionLines } from '../review/interactiveAuthoring'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { apiAuthenticatedRequest, type Page, type Question } from '../../api'
 import { buttonStyles } from '../../components/ui/button'
@@ -80,10 +82,19 @@ export default function LessonQuestionPlan({ sessionId, onSaved, onPendingChange
   return <section aria-labelledby={`${id}-heading`} className="mt-5 rounded-lg border border-border bg-card p-4">
     <h2 id={`${id}-heading`} className="font-bold">Checkpoints for this lesson</h2>
     <p className="mt-1 text-sm text-muted-foreground">Choose before starting. Each lesson gets its own copies; past answers and other lessons stay intact.</p>
+    <a className="mt-2 inline-block text-sm font-semibold underline" href="/lecturer/materials" target="_blank" rel="noopener" onClick={(event) => { if (openInTeamsDialog(event.currentTarget.href, "Materials")) event.preventDefault() }}>
+      Create, generate or review questions in Materials
+    </a>
+    <button type="button" onClick={() => { candidates.retry(); onSaved() }} className="ml-3 text-sm underline">
+      Refresh question bank
+    </button>
     {resource.error ? <p role="alert">Could not load lesson selection. <button type="button" onClick={resource.retry} className="underline">Try again</button></p> : !saved ? <p role="status">Loading lesson selection…</p> : <>
       <fieldset disabled={saving || !saved.editable} className="mt-3">
         <legend className="sr-only">Question source</legend>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedOnly} onChange={event => { setSelectedOnly(event.target.checked); setConfirmed(false) }} />Use only selected checkpoints in this lesson</label>
+        {selectedOnly && <p className="mt-1 text-xs text-muted-foreground">
+          Automatic delivery waits for recent transcript evidence. You can send a selected checkpoint manually.
+        </p>}
         <p className="mt-1 text-xs text-muted-foreground">When off, the existing course bank is used. When on, an empty or exhausted selection sends no other questions.</p>
         {selectedOnly && <>
           <h3 className="mt-4 text-sm font-bold">Selected ({selected.size}/{MAX_QUESTIONS})</h3>
@@ -99,8 +110,12 @@ export default function LessonQuestionPlan({ sessionId, onSaved, onPendingChange
             {candidates.data.items.length === 0 ? <p className="mt-3 text-sm">No approved questions match. Review or write a question in Materials first.</p> : <ul className="mt-3 space-y-3">{candidates.data.items.map(question => <li key={question.id} className="rounded border border-border p-3">
               <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={selected.has(sourceId(question))} disabled={!selected.has(sourceId(question)) && selected.size >= MAX_QUESTIONS} onChange={() => toggle(question)} />{question.prompt}</label>
               <p className="mt-1 text-xs text-muted-foreground">{question.material_title} · {question.topic ?? 'No topic'}</p>
+              <a className="mt-1 inline-block text-sm underline" href={`/materials/${encodeURIComponent(question.material_id)}/review`} target="_blank" rel="noopener" onClick={(event) => { if (openInTeamsDialog(event.currentTarget.href, "Question review")) event.preventDefault() }}>Edit or review this material’s questions</a>
               <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold">Review answer and source</summary>
-                <p className="mt-2">Reference answer: {question.type === 'mcq' ? question.options?.[question.correct_option ?? -1] ?? 'Unavailable' : question.reference_answer ?? 'Unavailable'}</p>
+                <p className="mt-2 whitespace-pre-wrap">Reference answer: {question.interaction
+                  ? `\n${solutionLines(question.interaction)}`
+                  : question.type === 'mcq' ? question.options?.[question.correct_option ?? -1] ?? 'Unavailable'
+                  : question.reference_answer ?? 'Unavailable'}</p>
                 {question.key_points?.length ? <ul className="list-disc pl-5">{question.key_points.map((point, index) => <li key={index}>{point}</li>)}</ul> : null}
                 <p>{question.source_slide ? `Page or slide ${question.source_slide}` : 'Page or slide unavailable'}</p>
                 <p className="whitespace-pre-wrap">{question.source_excerpt || 'No source passage attached. Verify the material before selecting.'}</p>

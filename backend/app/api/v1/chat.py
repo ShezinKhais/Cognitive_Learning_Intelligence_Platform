@@ -26,7 +26,7 @@ from app.realtime.classroom import classroom
 from app.schemas.chat import ChatRequest
 from app.schemas.identity import ConsentType, Role
 from app.schemas.session import SessionStatus
-from app.services import discussion, session_lifecycle, tutor_chat
+from app.services import chat_history_persistence, discussion, session_lifecycle, tutor_chat
 from app.services.tutor_guardrails import EarlierTurn
 
 router = APIRouter(
@@ -44,9 +44,11 @@ _EVENTS = (
     "One JSON object per line, each with `type` and `request_id`. `accepted` comes "
     "first. Then either `delta` events carrying `text`, `citation` events carrying a "
     "`citation` (`id`, `material_title`, `source_page`, `source_slide`, `excerpt`, "
-    "optional `number` and `source_note_id` for discussion notes), "
-    "`follow_up` events carrying a `prompt`, and `completed`; or one of `unsupported` "
-    "(with a `reason`), `empty_retrieval` and `error` (with a `detail`)."
+    "optional `number`, `source_note_id` for discussion notes, and `source_session_id` for "
+    "revision sources), "
+    "`follow_up` events carrying a `prompt`, and `completed`. The completed event may contain "
+    "`history_saved: false` if the reply could not be stored. Other terminal events are "
+    "`unsupported` (with a `reason`), `empty_retrieval` and `error` (with a `detail`)."
 )
 
 
@@ -98,26 +100,65 @@ async def session_chat(
             {"session_id": str(session_id), "reason": "learning_assistant_off"},
         )
 
+    permission = await chat_history_persistence.history_permission(db, principal.user_id)
     open_question_id = classroom.state(session_id, SessionStatus(live.status)).active_question_id
     context = await tutor_chat.prepare(db, live, principal.user_id, open_question_id)
-    if payload.source == "discussion":
-        context = await tutor_chat.with_discussion(
-            db, context, payload.discussion_since, payload.discussion_until
-        )
-    # The request's session is not closed until the response has been sent,
-    # which here is when the reply ends. Closed now, it gives its connection
-    # back, so a class asking at once does not hold one each while the model
-    # writes. Nothing was written through it, and the context is a copy.
-    await db.close()
-    # Last, so a request refused for any other reason costs the student
-    # nothing against their limit.
-    tutor_chat.get_chat_limiter().admit(principal.user_id)
+    earlier = [EarlierTurn(question=turn.question, answer=turn.answer) for turn in payload.history]
+    auto_catch_up = payload.source == "materials" and tutor_chat.wants_catch_up(
+        payload.question, earlier
+    )
+    # Admit before discussion, catch-up and revision source retrieval.
+    limiter = tutor_chat.get_chat_limiter()
+    limiter.admit(principal.user_id)
+    try:
+        if payload.source == "discussion":
+            context = await tutor_chat.with_discussion(
+                db, context, payload.discussion_since, payload.discussion_until
+            )
+        elif auto_catch_up:
+            if live.status == "active":
+                context = await tutor_chat.with_live_catch_up(db, context)
+            else:
+                context = await tutor_chat.with_discussion(db, context, None, None)
+        revision = None
+        if auto_catch_up and not context.discussion:
+            revision = tutor_chat.RevisionReply(
+                "There are no shared transcript segments or discussion notes for this period yet."
+            )
+        elif payload.source == "materials" and not auto_catch_up:
+            revision = await tutor_chat.prepare_checkpoint_review(
+                db,
+                live,
+                principal.user_id,
+                payload.question,
+                open_question_id,
+                payload.checkpoint_question_id,
+            )
+            if revision is None and live.status == SessionStatus.ENDED.value:
+                revision = await tutor_chat.prepare_revision(
+                    db, principal.user_id, payload.question, earlier
+                )
+        # Return the connection before streaming the copied context.
+        await db.close()
+    except BaseException:
+        # A failed or cancelled preparation never reaches the stream's cleanup.
+        limiter.finish(principal.user_id)
+        raise
 
     return StreamingResponse(
-        tutor_chat.TutorExchange(context).lines(
-            payload.request_id,
-            payload.question,
-            [EarlierTurn(question=turn.question, answer=turn.answer) for turn in payload.history],
+        chat_history_persistence.save_completed_stream(
+            tutor_chat.TutorExchange(context).lines(
+                payload.request_id,
+                payload.question,
+                earlier,
+                revision=revision,
+            ),
+            student_id=principal.user_id,
+            session_id=session_id,
+            request_id=payload.request_id,
+            question=payload.question,
+            source=payload.source,
+            permission=permission,
         ),
         media_type=tutor_chat.NDJSON,
         headers={

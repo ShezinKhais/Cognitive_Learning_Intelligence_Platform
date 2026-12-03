@@ -16,23 +16,15 @@ from __future__ import annotations
 
 import csv
 import io
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, time
 from itertools import zip_longest
 
 import openpyxl
 from email_validator import EmailNotValidError, validate_email
 from openpyxl.utils.datetime import from_excel
-from rapidfuzz import fuzz, process
 
 from app.core.errors import ValidationError
-
-# --- What a "known" lecturer/student looks like, until BBIS's models land ---
-# The route handler will eventually pass in real roster/staff lists pulled
-# from the DB; for now callers can pass an empty list and everything reports
-# as unmatched, which is still useful (a real DB miss should be treated the same
-# as an upload that references someone who was never enrolled).
-FUZZY_MATCH_THRESHOLD = 88  # rapidfuzz score, 0-100. Below this: unmatched.
 
 REQUIRED_TIMETABLE_COLUMNS = {"course_code", "lecturer", "day", "start_time", "end_time", "room"}
 REQUIRED_ROSTER_COLUMNS = {"student_email", "student_name", "course_code"}
@@ -55,16 +47,6 @@ class RosterRow:
     student_name: str
     course_code: str
     row_number: int
-
-
-@dataclass
-class ParsedImport:
-    timetable_rows: list[TimetableRow] = field(default_factory=list)
-    roster_rows: list[RosterRow] = field(default_factory=list)
-    rows_read: int = 0
-    unmatched_lecturers: list[str] = field(default_factory=list)
-    unmatched_students: list[str] = field(default_factory=list)
-    conflicts: list[str] = field(default_factory=list)
 
 
 def _normalise_headers(
@@ -464,30 +446,3 @@ def detect_timetable_conflicts(rows: list[TimetableRow]) -> list[str]:
             resource="room",
         ),
     ]
-
-
-def match_names(
-    candidates: list[str], known: list[str], threshold: int = FUZZY_MATCH_THRESHOLD
-) -> tuple[list[str], dict[str, str]]:
-    """Fuzzy-match uploaded names against a known roster (e.g. Teams display names).
-
-    Returns (unmatched, matched) where matched maps candidate -> best known match.
-    Uses rapidfuzz per the dependency already pinned for this ("match Teams
-    display names against the admin roster"). Exact and near-exact matches
-    (typos, extra whitespace, case differences) resolve automatically; anything
-    below `threshold` is left for the admin to resolve by hand rather than
-    guessed at, for the same reason there's no OCR path.
-    """
-    if not known:
-        return list(dict.fromkeys(candidates)), {}
-
-    unmatched: list[str] = []
-    matched: dict[str, str] = {}
-    for name in dict.fromkeys(candidates):  # de-dupe, preserve order
-        result = process.extractOne(name, known, scorer=fuzz.WRatio)
-        if result and result[1] >= threshold:
-            matched[name] = result[0]
-        else:
-            unmatched.append(name)
-
-    return unmatched, matched
