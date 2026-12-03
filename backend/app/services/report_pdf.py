@@ -97,12 +97,22 @@ def _topics(report: SessionReport) -> list:
         return [_text("No answers were marked in this session.")]
     return [
         _table(
-            ["Topic", "Level", "Answers", "Mastered", "Partial", "Struggling", "Uncertain"],
-            (0.3, 0.15, 0.11, 0.11, 0.11, 0.11, 0.11),
+            [
+                "Topic",
+                "Level",
+                "Score",
+                "Answers",
+                "Mastered",
+                "Partial",
+                "Struggling",
+                "Uncertain",
+            ],
+            (0.23, 0.15, 0.09, 0.10, 0.11, 0.10, 0.11, 0.11),
             [
                 [
                     t.topic,
-                    t.level.value if t.level else "too few answers",
+                    t.level.value if t.level else "Small sample",
+                    f"{t.score:.2f}" if t.score is not None else "—",
                     t.answers,
                     t.mastered,
                     t.partial,

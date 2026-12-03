@@ -248,3 +248,43 @@ test('ordering checkpoint can be answered with the keyboard in the compact panel
   await page.keyboard.press('Enter')
   await expect.poll(() => submitted).toEqual([1, 0])
 })
+
+test('a checkpoint notifies students in the tutor and its missed notice can be dismissed', async ({ page }) => {
+  let connection: WebSocketRoute
+  let seq = 0
+  const emit = (type: string, data: object) =>
+    connection.send(JSON.stringify({ type, seq: ++seq, ts: new Date().toISOString(), data }))
+
+  await page.route('**/api/v1/auth/**', route => route.fulfill({ json: {
+    id: 'student', role: 'student', email: 'student@example.test', full_name: 'Synthetic student', consents: ['terms'],
+  } }))
+  await page.routeWebSocket('**/ws/session', ws => {
+    connection = ws
+    ws.onMessage(message => {
+      if (JSON.parse(String(message)).type !== 'auth') return
+      ws.send(JSON.stringify({ type: 'ready', seq: 0, ts: new Date().toISOString(),
+        data: { user_id: 'student', session_id: 'completion-session', resumed_from_seq: null, stream_id: 'tutor-checkpoint' } }))
+      emit('session.state', { session_id: 'completion-session', status: 'active', paused: false,
+        participant_count: 1, active_question_id: null, questions_delivered: 0 })
+    })
+  })
+  const ask = (id: string, prompt: string) => emit('question.delivered', {
+    question_id: id, prompt, options: ['First', 'Second'], source_slide: 3,
+    closes_at: new Date(Date.now() + 60_000).toISOString(), window_seconds: 60,
+  })
+  await page.goto('/e2e/harness/index.html?socket=student-panel&compact=1')
+  await page.getByRole('tab', { name: 'Learning assistant' }).click()
+  ask('first', 'Synthetic first checkpoint?')
+  const open = page.getByRole('button', { name: 'Open question' })
+  await expect(open).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Synthetic first checkpoint?' })).toBeHidden()
+  await expect(page.getByRole('region', { name: 'Socratic learning assistant' })).toBeVisible()
+  await open.click()
+  await expect(page.getByRole('heading', { name: 'Synthetic first checkpoint?' })).toBeVisible()
+  emit('question.closed', { question_id: 'first', reason: 'window_elapsed', respondents: 0, eligible: 1 })
+  await page.getByRole('button', { name: 'Dismiss response window closed notice' }).click()
+  await expect(page.getByText('Response window closed', { exact: true })).toBeHidden()
+  await expect(page.getByText('Waiting for the next checkpoint', { exact: true })).toBeVisible()
+  ask('second', 'Synthetic next checkpoint?')
+  await expect(page.getByRole('heading', { name: 'Synthetic next checkpoint?' })).toBeVisible()
+})
