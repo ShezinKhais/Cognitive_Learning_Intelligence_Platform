@@ -6,18 +6,18 @@ migration rollback, purge simulation, deletion test and backup restoration.
 Every run below uses a throwaway database (`clip_evidence`, and a separate
 `clip_evidence_history` for the history side) created next to the live one and
 never the live data. Each script prints a Markdown section, saved in
-[`docs/evidence/`](evidence/). PostgreSQL 16 with pgvector, as in CI.
+[`docs/evidence/`](../evidence/). PostgreSQL 16 with pgvector, as in CI.
 
 ## Summary
 
 | Check | Script | Result | Evidence |
 |---|---|---|---|
-| Integrity | `db_evidence.py integrity` | 6 of 6 checks pass | [integrity.md](evidence/integrity.md) |
-| Migration rollback | `db_evidence.py rollback` | 46 of 46 steps down and 46 of 46 back up | [rollback.md](evidence/rollback.md) |
-| Purge simulation | `db_purge_simulation.py --scale 5` | 9 of 9 checks pass | [purge-simulation.md](evidence/purge-simulation.md) |
-| Deletion test | `db_deletion_test.py` | 16 of 16 checks pass | [deletion-test.md](evidence/deletion-test.md) |
-| Backup restoration | `db_restore_check.py` | 5 of 5 checks pass | [restore-drill.md](evidence/restore-drill.md) |
-| Performance queries | `db_performance.py --scale 10` | slowest query 37 ms, no missing index | [performance.md](evidence/performance.md) |
+| Integrity | `db_evidence.py integrity` | 6 of 6 checks pass | [integrity.md](../evidence/integrity.md) |
+| Migration rollback | `db_evidence.py rollback` | 46 of 46 steps down and 46 of 46 back up | [rollback.md](../evidence/rollback.md) |
+| Purge simulation | `db_purge_simulation.py --scale 5` | 9 of 9 checks pass | [purge-simulation.md](../evidence/purge-simulation.md) |
+| Deletion test | `db_deletion_test.py` | 16 of 16 checks pass | [deletion-test.md](../evidence/deletion-test.md) |
+| Backup restoration | `db_restore_check.py` | 5 of 5 checks pass | [restore-drill.md](../evidence/restore-drill.md) |
+| Performance queries | `db_performance.py --scale 10` | slowest query 37 ms, no missing index | [performance.md](../evidence/performance.md) |
 
 ## Integrity
 

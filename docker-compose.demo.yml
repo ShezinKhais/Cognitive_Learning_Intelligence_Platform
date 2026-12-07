@@ -5,7 +5,7 @@
 #   docker compose -p clip-demo -f docker-compose.demo.yml --env-file deploy/demo.env up -d --build
 #
 # Always pass -p clip-demo so this stack never shares a project, network or
-# volume with the development database. See docs/deployment.md.
+# volume with the development database. See docs/operations/deployment.md.
 
 name: clip-demo
 
@@ -21,7 +21,7 @@ services:
     # No published port. The backend reaches it as db:5432 on the compose network.
     volumes:
       - demo_pgdata:/var/lib/postgresql/data
-      - ./init-db.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U clip -d clip"]
       interval: 5s

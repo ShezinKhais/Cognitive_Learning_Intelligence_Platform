@@ -46,7 +46,7 @@ would prevent Microsoft Teams from embedding the application.
 ### Deployment TODO
 
 The demo deployment's nginx (`frontend/nginx.conf`) sends this directive as
-part of a fuller policy, described in [deployment.md](deployment.md). Any other
+part of a fuller policy, described in [deployment.md](../operations/deployment.md). Any other
 hosting must send the same header, and the deployed environment must verify it
 before the Teams integration is considered production-ready.
 

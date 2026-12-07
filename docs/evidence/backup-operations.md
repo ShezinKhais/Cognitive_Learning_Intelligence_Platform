@@ -22,7 +22,7 @@ PostgreSQL 16. Demo accounts and one test upload only; no real student data.
 | Good restore restarts the backend | PASS | `Done.`, exit 0, backend up |
 | Scripts run directly | PASS | shebang on line 1, mode 755 |
 | Nightly schedule | CONFIGURED | cron 02:00 and 08:00 installed. The 02:00 job produced no backups 12–14 Nov (laptop asleep or Docker stopped) |
-| Erasure replay after restore | NOT RUN | dev mode signs in one admin only, and execution needs a second approver. Procedure documented in `docs/backup-restore.md`; erasure itself proven in `deletion-test.md` |
+| Erasure replay after restore | NOT RUN | dev mode signs in one admin only, and execution needs a second approver. Procedure documented in `docs/operations/backup-restore.md`; erasure itself proven in `deletion-test.md` |
 
 ### Limitations
 - Off-site copies sit in the CLIP team's General channel, which test accounts can read. Files are encrypted, but a real deployment needs an operators-only folder. Upload is manual.

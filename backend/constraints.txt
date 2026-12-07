@@ -4,7 +4,7 @@
 # rebuild of the same commit gets the same packages.
 #
 # To move a version: change it here, rebuild, run the suite and the deployed
-# checks (docs/teams-release-acceptance.md), then commit.
+# checks (docs/teams/teams-release-acceptance.md), then commit.
 alembic==1.20.1
 annotated-doc==0.0.7
 annotated-types==0.8.0

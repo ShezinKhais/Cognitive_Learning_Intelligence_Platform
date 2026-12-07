@@ -6,7 +6,7 @@ Owner: General CS, Phase 5. Code: `backend/app/api/v1/chat.py` and
 `POST /api/v1/sessions/{session_id}/chat` lets a student in a session ask the
 tutor a question and read the reply as it is written. It joins three pieces of
 Phase 5: the student panel (AI 2), the guard that decides what a student may be
-told (Cyber 1, `tutor_guardrails.py`), and the AI gateway (`docs/ai-gateway.md`).
+told (Cyber 1, `tutor_guardrails.py`), and the AI gateway (`docs/features/ai-gateway.md`).
 
 ## Request
 

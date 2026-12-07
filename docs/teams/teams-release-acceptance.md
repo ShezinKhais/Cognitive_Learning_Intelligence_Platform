@@ -1,7 +1,7 @@
 # Teams release and catch-up acceptance
 
 Tracks #239, #234, #255 and #238. This complements the existing
-[live speech setup](live-transcription.md) and [Teams tenant setup](teams-tenant-setup.md).
+[live speech setup](../features/live-transcription.md) and [Teams tenant setup](teams-tenant-setup.md).
 Do not mark a tenant or hardware check passed based on mock or container results.
 
 ## Identify the build before testing

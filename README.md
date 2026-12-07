@@ -102,9 +102,9 @@ AI pipeline, and PostgreSQL with pgvector holds everything that must outlive a s
   in the student's browser, and only numeric indicators reach the server.
 
 The diagrams below come from the design-stage presentation. The current setup
-and runtime flow are described in [Deployment](docs/deployment.md),
-[Live lecturer transcription](docs/live-transcription.md) and
-[Session catch-up](docs/session-catchup.md).
+and runtime flow are described in [Deployment](docs/operations/deployment.md),
+[Live lecturer transcription](docs/features/live-transcription.md) and
+[Session catch-up](docs/features/session-catchup.md).
 
 ![System architecture](docs/images/architecture-master.png)
 
@@ -219,7 +219,7 @@ answer, and the correct answer is revealed when the window closes.
   and how many rows, never with content. Nothing deletes the audit log: not retention, and
   not a deletion request.
 
-See [docs/governance.md](docs/governance.md).
+See [docs/features/governance.md](docs/features/governance.md).
 
 ## Tech Stack
 
@@ -253,16 +253,33 @@ See [docs/governance.md](docs/governance.md).
 |   |   +-- services/        extraction, storage, jobs, pipeline, lifecycle, Teams bot
 |   +-- migrations/          Alembic migrations
 |   +-- scripts/             contract export, Teams packaging, mock meeting driver,
-|   |                        load test (scripts/loadtest/), deployment smoke test
+|   |                        load test (scripts/loadtest/), deployment smoke test,
+|   |                        showcase preview server
 |   +-- tests/               pytest, mirroring the app layout
 |   +-- openapi.json         REST contract, generated
 |   +-- events.schema.json   WebSocket contract, generated
 +-- frontend/                React app: student, lecturer and admin interfaces
+|   +-- src/                 pages, features and the Teams integration
+|   +-- e2e/                 Playwright browser tests
+|   +-- eval/                camera and microphone evaluation pages
 +-- teams-app/               Teams manifest, icons and packaging notes
++-- docs/                    documentation, indexed in docs/README.md
+|   +-- features/            how each part of the product works
+|   +-- teams/               Teams setup, demo and release acceptance
+|   +-- operations/          deployment, backups, monitoring and recovery
+|   +-- security/            security and privacy reviews
+|   +-- testing/             client-side AI and student interface test reports
+|   +-- evidence/            recorded database, backup and deployment checks
+|   +-- integration/         cross-phase integration audits
+|   +-- deliverables/        the poster
+|   +-- images/              architecture and design diagrams
++-- deploy/                  database init script, backup scripts, demo environment template
++-- showcase/                public showcase website, with the camera demo in showcase/try/
++-- site/                    informational website and user guides
 +-- samples/                 example timetable and roster CSVs
-+-- docs/                    reference documents; docs/images/ has the diagrams
-+-- docker-compose.yml       PostgreSQL with pgvector
-+-- docker-compose.demo.yml  database, backend and web on one machine, see docs/deployment.md
++-- docker-compose.yml       PostgreSQL with pgvector, for development
++-- docker-compose.demo.yml  database, backend and web on one machine, see docs/operations/deployment.md
++-- docker-compose.whisper.yml  optional overlay that adds live transcription
 ```
 
 ## Features
@@ -502,7 +519,7 @@ After changing any schema, regenerate the contract with
 ### Troubleshooting
 
 For shared ports, frontend/backend connection configuration and outstanding
-cross-phase gaps and current verification, see [the latest integration audit](docs/integration-audit-2026-10-19.md).
+cross-phase gaps and current verification, see [the latest integration audit](docs/integration/integration-audit-2026-10-19.md).
 
 | Problem | Cause | Fix |
 |---|---|---|
@@ -591,10 +608,11 @@ rather than a component, so every phase ends with something that runs end to end
 | Guide or evidence | Repository link |
 |---|---|
 | Local setup | [Getting started](#getting-started) |
-| Teams setup and roles | [Demo quickstart](docs/teams-demo-quickstart.md) and [tenant setup](docs/teams-tenant-setup.md) |
-| Release validation | [Teams release acceptance](docs/teams-release-acceptance.md) |
-| Test plan and execution evidence | [Evidence tracker](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/175), [demo integration evidence](docs/evidence/demo-integration.md), [student browser test report](docs/phase8-ai2-test-report.md) and [database recovery evidence](docs/database-integrity-and-recovery.md) |
+| Teams setup and roles | [Demo quickstart](docs/teams/teams-demo-quickstart.md) and [tenant setup](docs/teams/teams-tenant-setup.md) |
+| Release validation | [Teams release acceptance](docs/teams/teams-release-acceptance.md) |
+| Test plan and execution evidence | [Evidence tracker](https://github.com/ShezinKhais/Cognitive_Learning_Intelligence_Platform/issues/175), [demo integration evidence](docs/evidence/demo-integration.md), [student browser test report](docs/testing/phase8-ai2-test-report.md) and [database recovery evidence](docs/operations/database-integrity-and-recovery.md) |
 | Security and privacy reviews | [Review index](docs/security/README.md) |
+| Everything else | [Documentation index](docs/README.md) |
 
 ### Submitted documents
 
@@ -621,21 +639,21 @@ Written alongside the code, in `docs/`:
 
 | Document | Covers |
 |---|---|
-| [AI gateway](docs/ai-gateway.md) | The one route every model call takes: queue, deadlines, retries, fallback |
-| [Live lecturer transcription](docs/live-transcription.md) | Microphone capture, local speech model, automatic catch-up, consent and setup |
-| [Session catch-up](docs/session-catchup.md) | Lecturer minutes, live/post-session catch-up, time windows and citations |
-| [Tutor chat](docs/tutor-chat.md) | `POST /sessions/{session_id}/chat` and what the tutor may be told |
-| [Attention signals](docs/attention-signals.md) | How `signal.attention` becomes per-minute summaries for the analytics layer |
-| [Attention signals and breakout rooms](docs/signals-and-rooms.md) | `signal.attention`, `room.confirm`, `room.status`, private refocus prompts and room alerts |
-| [Reports and scheduled jobs](docs/reports.md) | The session report and its PDF, the scheduler and the retention purge |
-| [Deployment](docs/deployment.md) | Running the stack outside development |
-| [Breakout rooms in Teams](docs/breakout-rooms-teams.md) | What Teams lets an app do with breakout rooms, and why students confirm their own room |
-| [Governance](docs/governance.md) | The audit log, retention and deletion requests |
-| [Backup and restore](docs/backup-restore.md) | Taking and restoring a database backup |
-| [Load and recovery](docs/load-and-recovery.md) | The load-test harness and how the system behaves under failure: historical baseline of 67 checks with 40 students on 21 October 2026 |
-| [Teams frontend security](docs/teams-frontend-security.md) | Deployment security requirements for the Teams tab |
-| [Monitoring](docs/monitoring.md) | Error groups, the outage and error-spike alerts, triage and the synthetic check |
-| [Student engagement history](docs/student-engagement-history.md) | What a student is shown about their own engagement, and what they never are |
+| [AI gateway](docs/features/ai-gateway.md) | The one route every model call takes: queue, deadlines, retries, fallback |
+| [Live lecturer transcription](docs/features/live-transcription.md) | Microphone capture, local speech model, automatic catch-up, consent and setup |
+| [Session catch-up](docs/features/session-catchup.md) | Lecturer minutes, live/post-session catch-up, time windows and citations |
+| [Tutor chat](docs/features/tutor-chat.md) | `POST /sessions/{session_id}/chat` and what the tutor may be told |
+| [Attention signals](docs/features/attention-signals.md) | How `signal.attention` becomes per-minute summaries for the analytics layer |
+| [Attention signals and breakout rooms](docs/features/signals-and-rooms.md) | `signal.attention`, `room.confirm`, `room.status`, private refocus prompts and room alerts |
+| [Reports and scheduled jobs](docs/features/reports.md) | The session report and its PDF, the scheduler and the retention purge |
+| [Deployment](docs/operations/deployment.md) | Running the stack outside development |
+| [Breakout rooms in Teams](docs/teams/breakout-rooms-teams.md) | What Teams lets an app do with breakout rooms, and why students confirm their own room |
+| [Governance](docs/features/governance.md) | The audit log, retention and deletion requests |
+| [Backup and restore](docs/operations/backup-restore.md) | Taking and restoring a database backup |
+| [Load and recovery](docs/operations/load-and-recovery.md) | The load-test harness and how the system behaves under failure: historical baseline of 67 checks with 40 students on 21 October 2026 |
+| [Teams frontend security](docs/security/teams-frontend-security.md) | Deployment security requirements for the Teams tab |
+| [Monitoring](docs/operations/monitoring.md) | Error groups, the outage and error-spike alerts, triage and the synthetic check |
+| [Student engagement history](docs/features/student-engagement-history.md) | What a student is shown about their own engagement, and what they never are |
 
 Older audits and phase reports in `docs/` (`integration-audit-*`, `integration-candidate`,
 `phase-integration`, `phase6-*` to `phase8-*`) are dated snapshots. They record what was

@@ -195,7 +195,7 @@ A Teams breakout room has its own meeting id. If C.L.I.P is open in a room, a
 student's panel shows the one class of theirs that is running.
 
 Then work through the "Teams tenant" cases in the test plan (section 3.10)
-and the real-tenant checks in `docs/teams-checkpoint-notifications.md`.
+and the real-tenant checks in `docs/teams/teams-checkpoint-notifications.md`.
 
 ## When something does not work
 

@@ -41,7 +41,7 @@ jobs:
           cache: pip
 
       - name: Create extensions
-        # A service container does not run init-db.sql, so the extensions our
+        # A service container does not run deploy/init-db.sql, so the extensions our
         # schema depends on have to be created explicitly.
         run: |
           PGPASSWORD=clip_dev_password psql -h localhost -U clip -d clip_test \

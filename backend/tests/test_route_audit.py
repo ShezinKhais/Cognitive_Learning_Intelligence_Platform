@@ -64,7 +64,7 @@ NOT_AUDITED = {
     ("POST", "/api/v1/materials"),
     # Governance routes (BBIS, Phase 7). Not unaudited: each one's service writes
     # its own audit entry in the same transaction, with the target and counts
-    # (docs/governance.md), always and not only in production. The decorator
+    # (docs/features/governance.md), always and not only in production. The decorator
     # would add a second, poorer row for the same action.
     ("POST", "/api/v1/governance/deletion-requests"),
     ("POST", "/api/v1/governance/deletion-requests/{request_id}/approve"),

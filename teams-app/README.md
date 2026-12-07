@@ -102,7 +102,7 @@ works against a backend sharing the same `.env`, and never in production.
 
 ## Running it in Teams
 
-For the team's tenant (CLIP736), follow `docs/teams-tenant-setup.md`: it runs
+For the team's tenant (CLIP736), follow `docs/teams/teams-tenant-setup.md`: it runs
 the demo stack in production mode behind a tunnel, with Teams single sign-on,
 and covers the accounts, the Azure registration and the upload. The steps
 below are the short version for a development server.
