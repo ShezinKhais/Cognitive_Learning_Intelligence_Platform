@@ -1,4 +1,4 @@
-"""Writes a load run's results as the tables in docs/load-and-recovery.md."""
+"""Writes a load run's results as the tables in docs/operations/load-and-recovery.md."""
 
 from __future__ import annotations
 

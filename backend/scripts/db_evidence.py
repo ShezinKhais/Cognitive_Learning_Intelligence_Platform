@@ -6,7 +6,7 @@
 Everything runs on a throwaway database (default: clip_evidence) created next to
 the live one, never on the live data. `prepare` drops and recreates it, then
 applies every migration. Each command prints a Markdown section for
-docs/database-integrity-and-recovery.md and exits 1 if a check failed.
+docs/operations/database-integrity-and-recovery.md and exits 1 if a check failed.
 """
 
 from __future__ import annotations

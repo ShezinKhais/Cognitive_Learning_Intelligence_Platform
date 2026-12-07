@@ -48,7 +48,7 @@ should be read with that in mind.
   (`ATTENTION_SIGNAL_MIN_INTERVAL_SECONDS`) is lowered to 0.2 seconds so that
   it does not interfere. Most of the signals sent are therefore dropped without
   any reply by the rule that holds a student to one signal every 2 seconds
-  (see [signals-and-rooms.md](signals-and-rooms.md)), which is the situation the
+  (see [signals-and-rooms.md](../features/signals-and-rooms.md)), which is the situation the
   check is meant to be in. The minute check keeps every student sending a
   signal every few seconds, for up to 75 seconds, until a signal in the next
   clock minute has caused every student's minute to be stored, and then counts
@@ -72,7 +72,7 @@ not one that is a little slow.
 From `backend/`, with Postgres up:
 
 ```bash
-python -m scripts.loadtest --out ../docs/load-test-results.json --markdown ../docs/load-and-recovery.md
+python -m scripts.loadtest --out ../docs/operations/load-test-results.json --markdown ../docs/operations/load-and-recovery.md
 ```
 
 | Option | Default | Meaning |

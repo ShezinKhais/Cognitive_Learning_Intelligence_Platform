@@ -10,7 +10,7 @@ hold personal data: they are created readable by their owner only, and
 
 `restore` loads a dump into a database you name, creating it when missing. It
 refuses the live database unless --replace-live is given. See
-docs/backup-restore.md, including what a restore undoes.
+docs/operations/backup-restore.md, including what a restore undoes.
 """
 
 from __future__ import annotations

@@ -9,7 +9,7 @@ streams, not microphone speech or Microsoft Graph delivery.
 Use a test course with two enrolled student accounts and a lecturer. Enable
 `VITE_SOCRATIC_CHAT_ENABLED=true` for the frontend build. Configure the existing
 AI gateway and retrieval service. For live speech and automatic transcripts,
-follow `docs/live-transcription.md` and the Graph configuration guides. Never
+follow `docs/features/live-transcription.md` and the Graph configuration guides. Never
 use production student data as a test fixture.
 
 ## End-to-end student checks

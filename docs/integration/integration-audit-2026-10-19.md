@@ -76,7 +76,7 @@ TLS is still required for production, real Teams and non-localhost media.
   required for this smoke test.
 
 To repeat the deployed browser tests, first start a disposable **development**
-demo stack following [deployment.md](deployment.md). They sign into the demo
+demo stack following [deployment.md](../operations/deployment.md). They sign into the demo
 accounts and record terms consent, so do not target production or real data:
 
 ```sh

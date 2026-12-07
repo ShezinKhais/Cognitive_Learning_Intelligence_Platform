@@ -1,6 +1,6 @@
 # Breakout rooms in Microsoft Teams: what C.L.I.P can and cannot do
 
-Owner: General CS, Phase 8. Related: [signals-and-rooms.md](signals-and-rooms.md).
+Owner: General CS, Phase 8. Related: [signals-and-rooms.md](../features/signals-and-rooms.md).
 
 This note records what Teams lets an app do with breakout rooms, the design
 C.L.I.P uses because of it, and what still has to be checked in a real tenant.
@@ -53,5 +53,5 @@ the demo through the simulated meeting panel.
 
 These need the university's Microsoft 365 tenant with custom app upload
 allowed. Until then the mock adapter and the simulated panel are the evidence,
-and `docs/load-and-recovery.md` covers rooms under load: 40 students in eight
+and `docs/operations/load-and-recovery.md` covers rooms under load: 40 students in eight
 rooms, with the talking rooms active and each silent room raising one alert.

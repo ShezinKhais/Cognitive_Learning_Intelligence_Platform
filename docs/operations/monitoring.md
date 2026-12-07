@@ -48,7 +48,7 @@ and use the sanitized dashboard data when sharing incident evidence.
 
 On a separate Linux monitoring host, copy
 `backend/scripts/watch_readiness.py` to `/opt/clip-monitor/watch_readiness.py`
-and copy [the service template](../deploy/systemd/clip-readiness-watch.service)
+and copy [the service template](../../deploy/systemd/clip-readiness-watch.service)
 to `/etc/systemd/system/clip-readiness-watch.service`. The script must be
 readable by the service's temporary account. Python 3 must be available at
 `/usr/bin/python3`.

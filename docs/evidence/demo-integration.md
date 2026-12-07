@@ -18,7 +18,7 @@ the running test environment.
 
 When recording a run for #175, include the date, tested revision, environment,
 workflow, expected result, actual result and any defect or retest link.
-The [release checks](../teams-release-acceptance.md) cover build and Teams
+The [release checks](../teams/teams-release-acceptance.md) cover build and Teams
 package identity. Use redacted evidence and record deferred, blocked and
 failed cases as such.
 

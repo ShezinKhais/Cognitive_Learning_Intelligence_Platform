@@ -16,7 +16,7 @@ and no model is needed to sign in.
 
 | Service | Image | What it does |
 |---|---|---|
-| `db` | `pgvector/pgvector:pg16` | PostgreSQL with the `vector`, `uuid-ossp` and `pg_trgm` extensions (`init-db.sql`). No published port. |
+| `db` | `pgvector/pgvector:pg16` | PostgreSQL with the `vector`, `uuid-ossp` and `pg_trgm` extensions (`deploy/init-db.sql`). No published port. |
 | `backend` | built from `backend/Dockerfile` | Runs `alembic upgrade head`, then one uvicorn process on port 8000. Not published. |
 | `web` | built from `frontend/Dockerfile` | nginx. Serves the built SPA and proxies `/api/` and `/ws/` to the backend. The only published port, 8088 by default. |
 
@@ -123,7 +123,7 @@ Other behaviour:
   plus `res.cdn.office.net`, where the Teams SDK reads Microsoft's list of Teams hosts.
   `wasm-unsafe-eval` lets the attention models' WebAssembly compile; no `eval` and no
   inline script is allowed. `style-src` allows inline styles for style attributes.
-  `frame-ancestors` is the Teams list [teams-frontend-security.md](teams-frontend-security.md)
+  `frame-ancestors` is the Teams list [teams-frontend-security.md](../security/teams-frontend-security.md)
   requires.
 - HSTS is ignored over plain http, so a local demo is unaffected. It takes effect once
   TLS is terminated in front of nginx.
@@ -160,13 +160,13 @@ image runs.
 | `clip-demo_demo_data` | Uploaded material (`/data/uploads`). | yes | yes |
 
 Session reports are built in memory and kept for an hour, so they need no volume and do
-not survive a restart (see [reports.md](reports.md)). Reportlab, which draws the PDF, is a
+not survive a restart (see [reports.md](../features/reports.md)). Reportlab, which draws the PDF, is a
 normal dependency of the backend, so the image already includes it.
 
 The backend starts the automatic purge one minute after startup by default and repeats
 it daily. The purge deletes upload files older than `DATA_RETENTION_DAYS` (see
-[the retention purge](reports.md#the-retention-purge)), which is why the uploads sit on a
-volume the backend can write to. The same run purges the database tables (see [governance.md](governance.md)).
+[the retention purge](../features/reports.md#the-retention-purge)), which is why the uploads sit on a
+volume the backend can write to. The same run purges the database tables (see [governance.md](../features/governance.md)).
 
 Migrations run each time the backend container starts. Running them again when the
 database is current changes nothing.
@@ -232,7 +232,7 @@ to read its results, is in [load-and-recovery.md](load-and-recovery.md).
 
 ```bash
 cd backend
-python -m scripts.loadtest --students 40 --out ../docs/load-test-results.json
+python -m scripts.loadtest --students 40 --out ../docs/operations/load-test-results.json
 ```
 
 `--database-outage` stops and starts the container named by `--database-container`

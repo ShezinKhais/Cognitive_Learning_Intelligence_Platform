@@ -1,6 +1,6 @@
 """A student's own engagement history across their finished classes (#243).
 
-The contract, agreed in docs/student-engagement-history.md: per class, facts
+The contract, agreed in docs/features/student-engagement-history.md: per class, facts
 that were stored, each with whether it was available. There is no score.
 Engagement is kept apart from comprehension, and a reading that was not
 taken is reported as unavailable, never as zero.

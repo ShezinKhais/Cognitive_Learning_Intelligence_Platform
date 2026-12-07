@@ -11,7 +11,7 @@ services:
       - "5432:5432"
     volumes:
       - clip_pgdata:/var/lib/postgresql/data
-      - ./init-db.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U clip -d clip"]
       interval: 5s

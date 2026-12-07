@@ -390,7 +390,7 @@ class MeetingWatch:
                         log.warning(
                             "Teams auto-join is missing the Graph application permissions "
                             "%s. A tenant administrator grants them with admin consent "
-                            "(docs/teams-tenant-setup.md).",
+                            "(docs/teams/teams-tenant-setup.md).",
                             ", ".join(missing),
                         )
                     graph = Graph(client, token)
