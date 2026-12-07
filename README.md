@@ -41,7 +41,7 @@ progress; **lecturers**, who prepare material and run the live class; and
 | Material | Where |
 |---|---|
 | Explainer film (2:27, with English captions) | [clip-explainer.mp4](showcase/assets/clip-explainer.mp4) · [captions](showcase/assets/clip-explainer.vtt) |
-| Poster (850 × 2000 mm) | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
+| Marketing materials: poster, roll-up banner and business card | [docs/deliverables/marketing](docs/deliverables/marketing/README.md) |
 | Showcase website: product tour, the explainer film, a checkpoint to run as the lecturer and the camera demo | [cliplearning.netlify.app](https://cliplearning.netlify.app) · [source and local preview](showcase/) |
 | Informational website and user guides | [site/](site/README.md) · [Word guide](site/clip-user-guide.docx) |
 | Figma prototype of the student meeting helper | [Figma](https://www.figma.com/make/jo2GCIds0CExSKltEoG5tZ/Student-Meeting-Helper) |
@@ -626,8 +626,9 @@ rather than a component, so every phase ends with something that runs end to end
 | Requirements Analysis (SRS) | [docs/deliverables/clip-requirements-analysis.pdf](docs/deliverables/clip-requirements-analysis.pdf) |
 | Design Document | [docs/deliverables/clip-design-document.pdf](docs/deliverables/clip-design-document.pdf) |
 | Security and privacy reviews | [docs/security](docs/security/README.md) |
-| Final Report | Not yet linked |
-| Poster | [docs/deliverables/clip-poster.pdf](docs/deliverables/clip-poster.pdf) |
+| Final Report | [docs/deliverables/clip-final-report.pdf](docs/deliverables/clip-final-report.pdf) |
+| Poster | [docs/deliverables/marketing/clip-poster.pdf](docs/deliverables/marketing/clip-poster.pdf) |
+| Roll-up banner and business card | [docs/deliverables/marketing](docs/deliverables/marketing/README.md) |
 | Informational website and user guides | [Website source and local preview](site/README.md) · [Download the Word guide](site/clip-user-guide.docx) |
 | Third-party licences | [docs/licenses.md](docs/licenses.md) |
 
