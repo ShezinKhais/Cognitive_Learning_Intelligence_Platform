@@ -67,3 +67,6 @@ backend/pip-audit.json
 backend/audit-resolved.txt
 
 /backend/build/
+
+# Local AI assistant settings and skills
+.claude/

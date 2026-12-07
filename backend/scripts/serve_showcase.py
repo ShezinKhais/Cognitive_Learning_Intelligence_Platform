@@ -3,8 +3,8 @@
 Python's http.server ignores Range requests, so a browser can play a video
 from the start but cannot jump ahead. Netlify supports ranges; this matches it.
 
-    python scripts/serve_showcase.py            # http://localhost:8090
-    python scripts/serve_showcase.py 8095
+    python backend/scripts/serve_showcase.py            # http://localhost:8090
+    python backend/scripts/serve_showcase.py 8095
 """
 
 import http.server
@@ -13,7 +13,7 @@ import pathlib
 import re
 import sys
 
-SITE = pathlib.Path(__file__).resolve().parent.parent / "showcase"
+SITE = pathlib.Path(__file__).resolve().parents[2] / "showcase"
 
 
 def _site_headers():

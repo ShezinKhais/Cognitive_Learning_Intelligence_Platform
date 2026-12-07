@@ -253,7 +253,8 @@ See [docs/features/governance.md](docs/features/governance.md).
 |   |   +-- services/        extraction, storage, jobs, pipeline, lifecycle, Teams bot
 |   +-- migrations/          Alembic migrations
 |   +-- scripts/             contract export, Teams packaging, mock meeting driver,
-|   |                        load test (scripts/loadtest/), deployment smoke test
+|   |                        load test (scripts/loadtest/), deployment smoke test,
+|   |                        showcase preview server
 |   +-- tests/               pytest, mirroring the app layout
 |   +-- openapi.json         REST contract, generated
 |   +-- events.schema.json   WebSocket contract, generated
@@ -276,7 +277,6 @@ See [docs/features/governance.md](docs/features/governance.md).
 +-- showcase/                public showcase website, with the camera demo in showcase/try/
 +-- site/                    informational website and user guides
 +-- samples/                 example timetable and roster CSVs
-+-- scripts/                 local preview server for the showcase website
 +-- docker-compose.yml       PostgreSQL with pgvector, for development
 +-- docker-compose.demo.yml  database, backend and web on one machine, see docs/operations/deployment.md
 +-- docker-compose.whisper.yml  optional overlay that adds live transcription

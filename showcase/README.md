@@ -15,7 +15,7 @@ It is plain HTML, CSS and JavaScript with no build step and no dependencies.
 From the repository root:
 
 ```sh
-python scripts/serve_showcase.py
+python backend/scripts/serve_showcase.py
 ```
 
 Then open http://localhost:8090. The server listens on this machine only.
