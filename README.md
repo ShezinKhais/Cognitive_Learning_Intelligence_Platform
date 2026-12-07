@@ -616,16 +616,16 @@ rather than a component, so every phase ends with something that runs end to end
 
 ### Submitted documents
 
-> The submitted documents are held outside the repository. Each link is added once
-> the document is published (compiled by Nour, #257; master test plan and traceability
-> matrix, #175).
+> The submitted documents are stored in [docs/deliverables](docs/deliverables/). Each link
+> is added once the document is published (compiled by Nour, #257; master test plan and
+> traceability matrix, #175).
 
 | Document | Link |
 |---|---|
-| Proposal | Not yet linked |
-| Planning and Feasibility Report | Not yet linked |
-| Requirements Analysis (SRS) | Not yet linked |
-| Design Document | Not yet linked |
+| Proposal | [docs/deliverables/clip-proposal.pdf](docs/deliverables/clip-proposal.pdf) |
+| Planning and Feasibility Report | [docs/deliverables/clip-planning-feasibility-report.pdf](docs/deliverables/clip-planning-feasibility-report.pdf) |
+| Requirements Analysis (SRS) | [docs/deliverables/clip-requirements-analysis.pdf](docs/deliverables/clip-requirements-analysis.pdf) |
+| Design Document | [docs/deliverables/clip-design-document.pdf](docs/deliverables/clip-design-document.pdf) |
 | Test Plan and traceability matrix | Not yet linked (#175) |
 | Security and privacy reviews | [docs/security](docs/security/README.md) |
 | Final Report | Not yet linked |
